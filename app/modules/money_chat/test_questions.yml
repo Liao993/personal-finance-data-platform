@@ -1,0 +1,85 @@
+# The exam: questions with the right answer, used only to score the model
+# (./dev.sh chat-score). The model never sees this file. Same keys as
+# examples.yml. Add a question here when you check an answer by hand; put a
+# *different* wording of it in examples.yml if the model gets it wrong.
+#
+# set: practice = looked at while tuning the prompt; final = written before
+# tuning and scored only at the end, so its score is the honest one.
+#
+# Stock questions (EPS, P/E, buy signals) are read by rules, not by the model:
+# their tests are in tests/test_money_chat_stocks.py.
+#
+# Never write a real name or amount here: this file is on GitHub.
+- set: practice
+  questions:
+    - {ask: "What were my expenses in 2024?", metric: regular_spending}
+    - {ask: "spending 2024 vs 2025", metric: regular_spending}
+    - {ask: "How much do I spend a month on average?", metric: regular_spending, show: average}
+    - {ask: "Show my spending month by month in 2025", metric: regular_spending, show: month}
+    - {ask: "How much did I spend on eating out in March 2025?", metric: category_spending}
+    - {ask: "car costs last year", metric: category_spending}
+    - {ask: "Break down my 2025 spending by category", metric: category_spending, show: category}
+    - {ask: "What is my income this year?", metric: monthly_earning}
+    - {ask: "How much salary did I get in 2025?", metric: monthly_earning}
+    - {ask: "income by payer", metric: monthly_earning, show: payer}
+    - {ask: "How much have I saved since 2024?", metric: monthly_saving}
+    - {ask: "What percentage of my income do I save?", metric: saving_rate}
+    - {ask: "saving rate by year", metric: saving_rate, show: year}
+    - {ask: "What percent of my income do I spend?", metric: spending_rate}
+    - {ask: "What is the balance of my emergency fund?", metric: savings_balance}
+    - {ask: "How much money do I have in total right now?", metric: savings_balance}
+    - {ask: "money in each account", metric: savings_balance, show: account_name}
+    - {ask: "How much did I spend on travel in 2025?", metric: travel_spending}
+    - {ask: "Which trip was the most expensive?", metric: travel_spending, show: trip}
+    - {ask: "How many trips did I take in 2024?", metric: trip_count}
+    - {ask: "How much was spent from each fund in 2025?", metric: spent_from_funds, show: fund}
+    - {ask: "How much did I deposit into the retirement fund in 2025?", metric: fund_deposits}
+    - {ask: "Did the emergency fund have to help out in 2025?", metric: emergency_cover}
+    - {ask: "one-time income in 2025", metric: one_time_income}
+    - {ask: "What was my total cash in 2025?", metric: total_cash}
+    - {ask: "How much did housing cost in 2025?", metric: housing_spending}
+    - {ask: "What is the capital of France?", metric: none}
+    - {ask: "Write me a poem about saving", metric: none}
+    - {ask: "What is my credit score?", metric: none}
+- set: final
+  questions:
+    - {ask: "Tell me what I spent altogether in 2024", metric: regular_spending}
+    - {ask: "Did I spend more in 2025 than in 2024?", metric: regular_spending}
+    - {ask: "average monthly expenses 2025", metric: regular_spending, show: average}
+    - {ask: "How has my spending changed over the years?", metric: regular_spending, show: year}
+    - {ask: "How much went to restaurants last year?", metric: category_spending}
+    - {ask: "Money spent on clothes in 2025", metric: category_spending}
+    - {ask: "What do I waste the most money on?", metric: category_spending, show: category}
+    - {ask: "grocery bill for every month of 2025", metric: category_spending, show: month}
+    - {ask: "How much do I pay for gas each month on average?", metric: category_spending, show: average}
+    - {ask: "Everything I spent in 2025, also what my funds paid for", metric: total_spending}
+    - {ask: "What did I spend apart from the house in 2025?", metric: non_housing_spending}
+    - {ask: "home costs per year", metric: housing_spending, show: year}
+    - {ask: "How much did I earn in 2024?", metric: monthly_earning}
+    - {ask: "Show earnings by source for 2025", metric: monthly_earning, show: source}
+    - {ask: "What was my average monthly income in 2025?", metric: monthly_earning, show: average}
+    - {ask: "Everything that came in during 2025", metric: all_deposits}
+    - {ask: "How much investment income did I get?", metric: investment_income}
+    - {ask: "How much could I put aside in 2025?", metric: monthly_saving}
+    - {ask: "What was saved each month in 2024?", metric: monthly_saving, show: month}
+    - {ask: "What fraction of my earnings do I keep as savings?", metric: saving_rate}
+    - {ask: "What part of my income goes to spending, in percent?", metric: spending_rate}
+    - {ask: "How much did I save for the long term in 2025?", metric: long_term_saving}
+    - {ask: "How much have I put away for retirement so far?", metric: retirement_saving}
+    - {ask: "How big is my medium-term fund today?", metric: savings_balance}
+    - {ask: "Show what is in every fund right now", metric: savings_balance, show: fund}
+    - {ask: "How much did I withdraw from the travel fund in 2025?", metric: fund_withdrawals}
+    - {ask: "By how much did my funds grow in 2025?", metric: fund_net_change}
+    - {ask: "How much do friends owe me?", metric: loans_out_balance}
+    - {ask: "What was the total for the Ottawa trip?", metric: travel_spending}
+    - {ask: "What did I spend on hotels on my trips?", metric: travel_spending}
+    - {ask: "travel cost per year", metric: travel_spending, show: year}
+    - {ask: "How much of the Montreal trip did other people pay?", metric: travel_paid_by_others}
+    - {ask: "What was my own share of the Montreal trip?", metric: travel_paid_by_me}
+    - {ask: "How much of 2025 is still not split into funds?", metric: not_split_yet}
+    - {ask: "How often did I travel in 2024?", metric: trip_count}
+    - {ask: "Who won the hockey game last night?", metric: none}
+    - {ask: "How much tax will I owe next year?", metric: none}
+    - {ask: "Can you delete my last expense?", metric: none}
+    - {ask: "Translate hello to French", metric: none}
+    - {ask: "What is the interest rate at the bank?", metric: none}

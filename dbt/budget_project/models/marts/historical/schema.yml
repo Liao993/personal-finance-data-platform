@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: mart_historical_month_facts
+    description: >
+      Historical Stats: every month's facts in long format (month x fact x
+      keys); the backend splits it into MonthFacts and does the period maths
+      in Python. Travel and Loans out are left out. {{ doc('monthly_earning') }}
+    columns:
+      - name: fact
+        description: Which MonthFacts list the row belongs to (see the model's header).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [income, spending, saved, direct_income, drawdown, fund_spending,
+                         withdrawals, moved_into_house, fund_move, other_deposit]
+      - name: month
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: amount
+        description: Positive, except moved_into_house (a move back out of House is negative).
+
+  - name: mart_spending_category_monthly
+    description: >
+      Historical chart 1 switch: regular spending per month by category, from
+      earning only; Housing = the monthly House deposit. {{ doc('regular_spending') }}
+    columns:
+      - name: month
+        data_tests: [not_null]
+      - name: category
+        data_tests: [not_null]
+      - name: is_housing
+        description: TRUE for the Housing row.
+      - name: amount
+        data_tests: [not_null]

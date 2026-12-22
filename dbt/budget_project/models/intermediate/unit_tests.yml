@@ -1,0 +1,140 @@
+# dbt unit tests: MONEY_RULES.md in executable form. Small made-up rows in,
+# the expected label out. A money rule change edits MONEY_RULES.md and the
+# matching case here in the same PR. Run: dbt test --select "test_type:unit"
+unit_tests:
+  - name: transactions_get_the_right_movement_kind
+    description: One row per rule of int_transactions_labelled (MONEY_RULES.md s.2 Ledger kinds).
+    model: int_transactions_labelled
+    given:
+      - input: ref('stg_transactions')
+        rows:
+          - {transaction_id: 1,  transaction_type: Deposit,    direction: in,  fund: House,     is_saved_from: true}
+          - {transaction_id: 2,  transaction_type: Deposit,    direction: in,  fund: Retire,    is_saved_from: true}
+          - {transaction_id: 3,  transaction_type: Deposit,    direction: in,  fund: Retire,    income_id: 7}
+          - {transaction_id: 4,  transaction_type: Deposit,    direction: in,  fund: Joe,       is_others_money: true}
+          - {transaction_id: 5,  transaction_type: Deposit,    direction: in,  fund: Family}
+          - {transaction_id: 6,  transaction_type: Deposit,    direction: in,  fund: Loans,     is_others_money: true}
+          - {transaction_id: 7,  transaction_type: Withdrawal, direction: out, fund: Loans,     expense_id: 30}
+          - {transaction_id: 8,  transaction_type: Withdrawal, direction: out, fund: House}
+          - {transaction_id: 9,  transaction_type: Withdrawal, direction: out, fund: Shared,    expense_id: 31}
+          - {transaction_id: 10, transaction_type: Withdrawal, direction: out, fund: Medium,    expense_id: 32}
+          - {transaction_id: 11, transaction_type: Withdrawal, direction: out, fund: Joe,       is_others_money: true}
+          - {transaction_id: 12, transaction_type: Withdrawal, direction: out, fund: Emergency, is_saving_adjustment: true}
+          - {transaction_id: 13, transaction_type: Withdrawal, direction: out, fund: Medium}
+          - {transaction_id: 14, transaction_type: Withdrawal, direction: out, fund: Medium,    is_fund_transfer: true}
+          - {transaction_id: 15, transaction_type: Deposit,    direction: in,  fund: House,     is_fund_transfer: true}
+          - {transaction_id: 16, transaction_type: Deposit,    direction: in,  fund: Medium,    is_fund_transfer: true}
+          - {transaction_id: 17, transaction_type: Transfer Out, direction: out, fund: Retire}
+          - {transaction_id: 18, transaction_type: Transfer In,  direction: in,  fund: Retire}
+      - input: ref('dim_funds')
+        rows:
+          - {fund: House,     is_house_deposit_fund: true,  is_loans_role_fund: false, is_emergency_role_fund: false}
+          - {fund: Loans,     is_house_deposit_fund: false, is_loans_role_fund: true,  is_emergency_role_fund: false}
+          - {fund: Emergency, is_house_deposit_fund: false, is_loans_role_fund: false, is_emergency_role_fund: true}
+          - {fund: Medium,    is_house_deposit_fund: false, is_loans_role_fund: false, is_emergency_role_fund: false}
+      - input: ref('int_fund_transfer_pairs')
+        rows:
+          - {withdrawal_transaction_id: 14, deposit_transaction_id: 15, from_fund: Medium, to_fund: House, move_type: move_into_house}
+      - input: ref('stg_expense')
+        rows:
+          - {expense_id: 30, category: Fun/Tickets}
+          - {expense_id: 31, category: Traveling}
+          - {expense_id: 32, category: Car}
+    expect:
+      rows:
+        - {transaction_id: 1,  movement_kind: housing_monthly_deposit}
+        - {transaction_id: 2,  movement_kind: fund_saving}
+        - {transaction_id: 3,  movement_kind: one_time_income_deposit}
+        - {transaction_id: 4,  movement_kind: others_money_in}
+        - {transaction_id: 5,  movement_kind: other_deposit}
+        - {transaction_id: 6,  movement_kind: loans_out_deposit}
+        - {transaction_id: 7,  movement_kind: loans_out_withdrawal}
+        - {transaction_id: 8,  movement_kind: house_withdrawal}
+        - {transaction_id: 9,  movement_kind: travel_withdrawal}
+        - {transaction_id: 10, movement_kind: fund_paid_spending}
+        - {transaction_id: 11, movement_kind: others_money_out}
+        - {transaction_id: 12, movement_kind: emergency_drawdown}
+        - {transaction_id: 13, movement_kind: unlinked_withdrawal}
+        - {transaction_id: 14, movement_kind: move_into_house}
+        - {transaction_id: 15, movement_kind: move_into_house}
+        - {transaction_id: 16, movement_kind: unpaired_fund_transfer}
+        - {transaction_id: 17, movement_kind: account_transfer_out}
+        - {transaction_id: 18, movement_kind: account_transfer_in}
+
+  - name: fund_transfers_pair_and_get_a_move_type
+    description: >
+      Group-id pairs and old pairs without a group id (same date, amount and
+      account, one to one) both pair; House and Loans out moves are spending /
+      lending, moves back cancel them (MONEY_RULES.md s.4).
+    model: int_fund_transfer_pairs
+    given:
+      - input: ref('stg_transactions')
+        rows:
+          # group id: Medium -> House
+          - {transaction_id: 1, transaction_type: Withdrawal, fund: Medium, amount: 1000, account_name: Chq, transaction_date: "2025-08-12", is_fund_transfer: true, transfer_group_id: "00000000-0000-0000-0000-000000000001"}
+          - {transaction_id: 2, transaction_type: Deposit,    fund: House,  amount: 1000, account_name: Chq, transaction_date: "2025-08-12", is_fund_transfer: true, transfer_group_id: "00000000-0000-0000-0000-000000000001"}
+          # group id: Loans -> Medium (loan repaid)
+          - {transaction_id: 3, transaction_type: Withdrawal, fund: Loans,  amount: 200, account_name: Chq, transaction_date: "2025-06-10", is_fund_transfer: true, transfer_group_id: "00000000-0000-0000-0000-000000000002"}
+          - {transaction_id: 4, transaction_type: Deposit,    fund: Medium, amount: 200, account_name: Chq, transaction_date: "2025-06-10", is_fund_transfer: true, transfer_group_id: "00000000-0000-0000-0000-000000000002"}
+          # two identical old moves on one day, no group id: paired one to one
+          - {transaction_id: 5, transaction_type: Withdrawal, fund: Travel,    amount: 75, account_name: Chq, transaction_date: "2024-11-05", is_fund_transfer: true}
+          - {transaction_id: 6, transaction_type: Deposit,    fund: Emergency, amount: 75, account_name: Chq, transaction_date: "2024-11-05", is_fund_transfer: true}
+          - {transaction_id: 7, transaction_type: Withdrawal, fund: Travel,    amount: 75, account_name: Chq, transaction_date: "2024-11-05", is_fund_transfer: true}
+          - {transaction_id: 8, transaction_type: Deposit,    fund: Emergency, amount: 75, account_name: Chq, transaction_date: "2024-11-05", is_fund_transfer: true}
+      - input: ref('dim_funds')
+        rows:
+          - {fund: House,  is_house_deposit_fund: true,  is_loans_role_fund: false}
+          - {fund: Loans,  is_house_deposit_fund: false, is_loans_role_fund: true}
+          - {fund: Medium, is_house_deposit_fund: false, is_loans_role_fund: false}
+    expect:
+      rows:
+        - {withdrawal_transaction_id: 1, deposit_transaction_id: 2, match_method: transfer_group_id,   move_type: move_into_house}
+        - {withdrawal_transaction_id: 3, deposit_transaction_id: 4, match_method: transfer_group_id,   move_type: move_out_of_loans}
+        - {withdrawal_transaction_id: 5, deposit_transaction_id: 6, match_method: date_amount_account, move_type: move_between_savings}
+        - {withdrawal_transaction_id: 7, deposit_transaction_id: 8, match_method: date_amount_account, move_type: move_between_savings}
+
+  - name: income_is_earning_one_time_or_a_loan_repayment
+    description: Exclude tick off = monthly earning; on = one-time (Investment if the source is ticked); paid into Loans out = repayment, never income.
+    model: int_income_labelled
+    given:
+      - input: ref('stg_income')
+        rows:
+          - {income_id: 1, source: Salary,      is_one_time: false}
+          - {income_id: 2, source: Dividend,    is_one_time: true}
+          - {income_id: 3, source: Bonus,       is_one_time: true}
+          - {income_id: 4, source: Other,       is_one_time: true}
+      - input: ref('int_income_deposits')
+        rows:
+          - {income_id: 1, is_loan_repayment: false}
+          - {income_id: 2, is_loan_repayment: false}
+          - {income_id: 3, is_loan_repayment: false}
+          - {income_id: 4, is_loan_repayment: true}
+      - input: ref('dim_income_sources')
+        rows:
+          - {source: Dividend, is_investment: true}
+          - {source: Bonus,    is_investment: false}
+    expect:
+      rows:
+        - {income_id: 1, movement_kind: monthly_earning, deposit_group: Monthly income}
+        - {income_id: 2, movement_kind: one_time_income, deposit_group: Investment}
+        - {income_id: 3, movement_kind: one_time_income, deposit_group: Other money}
+        - {income_id: 4, movement_kind: loan_repayment,  deposit_group: Other money}
+
+  - name: expenses_are_regular_travel_house_or_fund_paid
+    description: Traveling is never regular spending, ticked or not; a ticked expense is counted on its withdrawal; House Sheet rows stay on House Expenses.
+    model: int_expense_labelled
+    given:
+      - input: ref('stg_expense')
+        rows:
+          - {expense_id: 1, category: Grocery,   counts_in_monthly_saving: true,  is_travel: false, is_house_sheet_row: false}
+          - {expense_id: 2, category: Traveling, counts_in_monthly_saving: false, is_travel: true,  is_house_sheet_row: false, is_fund_paid: true}
+          - {expense_id: 3, category: Traveling, counts_in_monthly_saving: false, is_travel: true,  is_house_sheet_row: false, is_fund_paid: false}
+          - {expense_id: 4, category: Car,       counts_in_monthly_saving: false, is_travel: false, is_house_sheet_row: false, is_fund_paid: true}
+          - {expense_id: 5, category: House,     counts_in_monthly_saving: false, is_travel: false, is_house_sheet_row: true, house_category: Mortgage}
+    expect:
+      rows:
+        - {expense_id: 1, movement_kind: non_housing_spending}
+        - {expense_id: 2, movement_kind: travel_spending}
+        - {expense_id: 3, movement_kind: travel_spending}
+        - {expense_id: 4, movement_kind: expense_paid_by_fund}
+        - {expense_id: 5, movement_kind: house_sheet_cost}

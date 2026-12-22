@@ -1,0 +1,48 @@
+# docker-compose.dev.yml — DEVELOPMENT overrides
+# Run via: ./dev.sh up
+
+services:
+
+  db:
+    container_name: budget_db_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    networks:
+      - budget_network_dev
+
+  app:
+    container_name: budget_streamlit_dev
+    ports:
+      - "8502:8501"
+    volumes:
+      # Live code reload in development only.
+      - ./app:/app
+      - ./etl:/etl
+    environment:
+      APP_ENV: development
+      # Dev reads a fake house sheet, never the real Google Sheet.
+      HOUSE_SHEET_CSV: /etl/dev_house_sheet.csv
+    networks:
+      - budget_network_dev
+  dbt:
+    container_name: budget_dbt_dev
+    environment:
+      APP_ENV: development
+    networks:
+      - budget_network_dev
+  migrate:
+    networks:
+      - budget_network_dev
+  pgadmin:
+    container_name: budget_pgadmin_dev
+    ports:
+      - "127.0.0.1:5050:80"
+    networks:
+      - budget_network_dev
+
+networks:
+  budget_network_dev:
+volumes:
+  postgres_data_dev:

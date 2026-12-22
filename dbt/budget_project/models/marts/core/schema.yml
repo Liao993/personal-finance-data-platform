@@ -1,0 +1,140 @@
+version: 2
+
+models:
+  - name: dim_funds
+    description: One row per fund with type, saving settings and the job each fund does. {{ doc('fund_type') }}
+    columns:
+      - name: fund
+        data_tests: [unique, not_null]
+      - name: fund_type
+        description: "{{ doc('fund_type') }}"
+        data_tests: [not_null]
+      - name: saving_pct
+        description: "% of the monthly saving (all funds add up to 100). {{ doc('monthly_saving') }}"
+      - name: adjust_order
+        description: Order in which a short month cuts deposits; number 1 is the flex fund (MONEY_RULES.md s.3).
+      - name: is_saving_fund
+        description: Not House and not Loans out. {{ doc('loans_out') }}
+      - name: is_long_term
+        description: "{{ doc('long_term_saving') }}"
+      - name: is_house_deposit_fund
+        description: The House-type fund that receives the monthly home deposit. {{ doc('housing') }}
+      - name: is_emergency_role_fund
+        description: The Short-month cover fund. {{ doc('emergency_fund') }}
+      - name: is_investment_fund
+        description: Investment fund (Admin > Funds) - on Investment Portfolio with account cash rows and a strategy. {{ doc('portfolio_account_cash') }}
+
+  - name: dim_accounts
+    description: One row per account, with the label Current Saving shows.
+    columns:
+      - name: account_name
+        data_tests: [unique, not_null]
+      - name: summary_label
+        description: Display name, or "Other accounts (not in summary)" for inactive / hidden accounts.
+        data_tests: [not_null]
+      - name: portfolio_cash
+        description: Its fund balances show as CASH rows on Investment Portfolio. {{ doc('portfolio_account_cash') }}
+
+  - name: dim_income_sources
+    description: One row per income source. {{ doc('income_source') }}
+    columns:
+      - name: source
+        data_tests: [unique, not_null]
+
+  - name: dim_expense_categories
+    description: One row per expense category, with its Historical chart key.
+    columns:
+      - name: category
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: One row per month from the first money row to this month (or the latest row).
+    columns:
+      - name: month
+        data_tests: [unique, not_null]
+
+  - name: fct_money_movements
+    description: "{{ doc('fct_money_movements') }}"
+    columns:
+      - name: movement_id
+        description: source_table:source_id, e.g. transactions:42.
+        data_tests: [unique, not_null]
+      - name: source_table
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["income", "expense", "transactions"]
+      - name: movement_date
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: amount
+        description: Always positive (ABS of the stored amount).
+        data_tests: [not_null]
+      - name: direction
+        description: in = money arrives (income, deposit, Transfer In); out = it leaves (expense, withdrawal, Transfer Out).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["in", "out"]
+      - name: movement_kind
+        description: "{{ doc('movement_kind') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - monthly_earning
+                  - one_time_income
+                  - loan_repayment
+                  - non_housing_spending
+                  - travel_spending
+                  - house_sheet_cost
+                  - expense_paid_by_fund
+                  - housing_monthly_deposit
+                  - fund_saving
+                  - one_time_income_deposit
+                  - others_money_in
+                  - other_deposit
+                  - loans_out_deposit
+                  - loans_out_withdrawal
+                  - house_withdrawal
+                  - travel_withdrawal
+                  - fund_paid_spending
+                  - others_money_out
+                  - emergency_drawdown
+                  - unlinked_withdrawal
+                  - move_between_savings
+                  - move_into_house
+                  - move_out_of_house
+                  - move_into_loans
+                  - move_out_of_loans
+                  - move_other
+                  - unpaired_fund_transfer
+                  - account_transfer_out
+                  - account_transfer_in
+      - name: fund
+        description: The fund of the row (income - the fund its deposit went into; expense - the fund ticked to pay it).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_funds')
+                field: fund
+      - name: from_fund
+        description: Fund transfers only - the fund the money left.
+      - name: to_fund
+        description: Fund transfers only - the fund the money went into.
+      - name: transfer_side
+        description: Fund transfers only - 'from' (Withdrawal row) or 'to' (Deposit row). Count one side.
+      - name: category
+        description: Expense category (expense rows and withdrawals linked to an expense).
+      - name: store_group
+        description: "{{ doc('card_store_groups') }} House Sheet rows have none."
+      - name: income_source
+        description: "{{ doc('income_source') }}"
+      - name: payer
+        description: "{{ doc('income_payer') }}"
+      - name: deposit_group
+        description: Home's deposit kind for income and its deposit - Monthly income, Investment or Other money.
+      - name: is_others_money
+        description: "{{ doc('not_my_money') }}"

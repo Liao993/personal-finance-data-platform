@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: mart_travel_trip_expenses
+    description: >
+      Traveling Spending Stats: one row per Traveling expense with its me /
+      others split. {{ doc('travel') }}
+    columns:
+      - name: expense_id
+        data_tests: [unique, not_null]
+      - name: paid_by_me
+        description: Amount minus paid_by_others.
+      - name: paid_by_others
+        description: >
+          Linked withdrawals from any fund other than the Trip fund, capped at
+          the expense amount; 0 when none.
+  - name: mart_travel_trips
+    description: Travel trip picker, one row per trip (Place-MMYYYY) with first / last day and total.
+    columns:
+      - name: trip
+        data_tests: [unique, not_null]

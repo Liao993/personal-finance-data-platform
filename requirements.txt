@@ -1,0 +1,30 @@
+streamlit
+psycopg2-binary
+pandas
+pdfplumber
+numpy
+matplotlib
+plotly
+# dbt pinned (unit tests need 1.8+); upgrade both together in their own PR.
+# 1.12 adds a parser wheel downloaded from GitHub at install time: stay on 1.11.
+dbt-core==1.11.17
+dbt-postgres==1.11.0
+# Turns the metrics of dbt's semantic_layer.yml into SQL for AI Chat (no dbt Cloud).
+dbt-metricflow==0.16.0
+metricflow==0.214.0
+bcrypt # For password hashing
+python-jose[cryptography] # For JWT token generation
+passlib # For password hashing
+pydantic
+scikit-learn
+streamlit-aggrid
+seaborn
+gspread           # Add this line
+google-auth       # Often needed as a dependency for gspread
+sqlalchemy
+yfinance>=0.2.40
+pyyaml>=6.0
+requests>=2.31.0
+# Monthly savings e-mail: build the PDF, then encrypt it (AES-256).
+reportlab>=4.0
+pypdf[crypto]>=5.0

@@ -1,0 +1,127 @@
+version: 2
+
+# The raw app tables dbt reads. Only the app (input pages, Admin) and the
+# database triggers write them; dbt never does. Schema: db/migrations.
+sources:
+  - name: app
+    schema: public
+    description: Tables the Streamlit app and the database triggers write.
+    tables:
+      # ---- Facts -------------------------------------------------------------
+      - name: income
+        description: One row per income entry (Earning Input, Admin > Income).
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+          - name: amount
+            description: Positive amount received.
+            data_tests: [not_null]
+          - name: source
+            description: "{{ doc('income_source') }}"
+          - name: payer
+            description: "{{ doc('income_payer') }}"
+          - name: exclude_from_monthly
+            description: "{{ doc('one_time_income') }}"
+          - name: fund_category
+            description: Fund a one-time income is paid into (the trigger writes the linked Deposit).
+
+      - name: expense
+        description: >
+          One row per expense: Expense Input / Upload, plus the house Sheet rows
+          (source_notes = 'House_Sheet') that the House Expenses sync writes.
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+          - name: amount
+            data_tests: [not_null]
+          - name: exclude_from_monthly
+            description: The "fund withdrawal required" tick. {{ doc('paid_from_funds') }}
+          - name: target_fund_category
+            description: Fund that pays a ticked expense (the trigger writes the linked Withdrawal).
+
+      - name: transactions
+        description: >
+          Every fund movement: "saved from" deposits, linked deposits and
+          withdrawals written by triggers, fund transfers, account transfers,
+          plain deposits / withdrawals (not my money). Old rows may store a
+          Withdrawal as a positive number.
+        columns:
+          - name: transaction_id
+            data_tests: [unique, not_null]
+          - name: transaction_type
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ["Deposit", "Withdrawal", "Transfer In", "Transfer Out"]
+          - name: amount
+            data_tests: [not_null]
+          - name: others_money
+            description: "{{ doc('not_my_money') }}"
+
+      - name: linked_transaction_issues
+        description: >
+          Database view (migration 20261205070000): linked expense / income rows
+          whose withdrawal or deposit no longer matches. Consistency check 4.
+
+      # ---- Admin lists (dimensions) ---------------------------------------
+      - name: fund_categories
+        description: Funds (Admin > Categories & accounts > Funds) with type, % of saving and orders.
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+          - name: name
+            data_tests: [unique, not_null]
+          - name: fund_type
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["emergency", "short_term", "medium_term", "long_term", "family", "house", "loans", "other"]
+      - name: accounts
+        description: Bank / investment accounts (Admin > Accounts).
+        columns:
+          - name: name
+            data_tests: [unique, not_null]
+      - name: income_sources
+        description: Income sources (Admin > Income sources); the Investment tick drives Home's deposit kinds.
+        columns:
+          - name: name
+            data_tests: [unique, not_null]
+      - name: income_payers
+        description: Who paid an income (Admin > Income payers). Changes no number.
+        columns:
+          - name: name
+            data_tests: [unique, not_null]
+      - name: expense_categories
+        description: Expense categories (Admin), with the chart key Historical uses.
+        columns:
+          - name: name
+            data_tests: [unique, not_null]
+      - name: travel_categories
+        description: Travel categories, named by where you paid (Stage 2b).
+      - name: payment_methods
+        description: Cards and other ways to pay (Admin), with the statement parser.
+      - name: store_groups
+        description: "{{ doc('card_store_groups') }}"
+      - name: store_group_rules
+        description: Keyword / category / travel category rules of each card store group.
+      - name: expense_source_checklist
+        description: Which card statements are fully entered for a month.
+
+      # ---- Context tables (declared now, modelled in later stages) --------
+      - name: mortgage_yearly
+        description: Principal and interest per year (Admin > Mortgage & income).
+      - name: retirement_account_limits
+        description: TFSA / RRSP total room.
+      - name: retirement_account_limits_by_year
+        description: TFSA / RRSP room added per tax year.
+      - name: asset_classes
+        description: Portfolio asset classes (Investment Strategy); one may be ticked for account cash.
+      - name: portfolio_holdings
+        description: Holdings by fund and account (tracked by hand, not linked to transactions).
+      - name: portfolio_ticker_meta
+        description: Display name, currency, 52-week high, EPS figures and 5-year median P/E per ticker (live price fetch).
+      - name: watchlist
+        description: Tickers to get buy signals for besides the holdings, plus per-ticker P/E settings.
+      - name: etf_prices
+        description: Daily prices fetched for the portfolio.

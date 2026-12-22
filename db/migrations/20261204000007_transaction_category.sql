@@ -1,0 +1,7 @@
+-- migrate:up
+-- Retained as an intentionally empty compatibility step. Transaction purpose
+-- is now represented by the source record (income or expense), transaction
+-- type, and linked foreign keys rather than a second category field.
+
+-- migrate:down
+-- Baseline migration: no automatic undo. Restore a backup instead.

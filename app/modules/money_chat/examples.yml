@@ -1,0 +1,62 @@
+# Example questions the local model reads before every question (they are part
+# of its prompt). Add one when the chat picks the wrong number: it learns the
+# wording at once, no training needed.
+#
+#   ask     the question, in everyday words
+#   metric  a metric name from dbt .../semantic/semantic_layer.yml, or none
+#   show    total (default), average (per month), or a list per
+#           month | year | category | fund | source | payer | trip |
+#           travel_category | account_name
+#
+# Never write a real name or amount here: this file is on GitHub.
+# Keep it apart from test_questions.yml: a question that is in both would only
+# test the model's memory. After a change: ./dev.sh chat-score
+# Money out
+- {ask: "How much did I spend in 2025?", metric: regular_spending}
+- {ask: "Total expenses of last year", metric: regular_spending}
+- {ask: "My average spending per month", metric: regular_spending, show: average}
+- {ask: "Compare what I spent in 2023 and 2024", metric: regular_spending}
+- {ask: "List my expenses for every month", metric: regular_spending, show: month}
+- {ask: "Spending with the big purchases paid from funds included", metric: total_spending}
+- {ask: "Spending without housing", metric: non_housing_spending}
+- {ask: "What did the house cost me in 2024?", metric: housing_spending}
+- {ask: "Which category do I spend the most on?", metric: category_spending, show: category}
+- {ask: "How much do groceries cost me per month on average?", metric: category_spending, show: average}
+- {ask: "phone bill 2024", metric: category_spending}
+- {ask: "Show my gas spending for each month of 2025", metric: category_spending, show: month}
+- {ask: "How many percent of my pay do I use up?", metric: spending_rate}
+# Money in
+- {ask: "How much did I make last year?", metric: monthly_earning}
+- {ask: "Where does my income come from?", metric: monthly_earning, show: source}
+- {ask: "Dividends and gains paid into my funds", metric: investment_income}
+- {ask: "All money that came in this year, of any kind", metric: all_deposits}
+# Saving
+- {ask: "How much did I save this year?", metric: monthly_saving}
+- {ask: "Savings made from 2023 until today", metric: monthly_saving}
+- {ask: "How much went into each fund from my earning?", metric: monthly_saving, show: fund}
+- {ask: "What share of my income did I save in 2025?", metric: saving_rate}
+- {ask: "Is my saving rate getting better every year?", metric: saving_rate, show: year}
+- {ask: "How much did I put toward retirement in 2025?", metric: retirement_saving}
+- {ask: "Long-term savings of last year", metric: long_term_saving}
+# Funds
+- {ask: "How much money is in my travel fund now?", metric: savings_balance}
+- {ask: "Give me the balance of all my funds", metric: savings_balance, show: fund}
+- {ask: "What do I have in the bank, account by account?", metric: savings_balance, show: account_name}
+- {ask: "Money put into the medium-term fund in 2024", metric: fund_deposits}
+- {ask: "How much was taken out of the medium-term fund?", metric: fund_withdrawals}
+- {ask: "Is my travel fund up or down this year?", metric: fund_net_change}
+- {ask: "What did my funds pay for this year?", metric: spent_from_funds, show: fund}
+- {ask: "How much of the emergency fund was used to cover short months?", metric: emergency_cover}
+- {ask: "How much do people still have to pay me back?", metric: loans_out_balance}
+# Travel
+- {ask: "How much did the Vancouver trip cost?", metric: travel_spending}
+- {ask: "List my trips by cost", metric: travel_spending, show: trip}
+- {ask: "How much did my friends cover on the trip?", metric: travel_paid_by_others}
+- {ask: "How much of the trip did I pay myself?", metric: travel_paid_by_me}
+# Not a number this app has
+- {ask: "What will the weather be tomorrow?", metric: none}
+- {ask: "How much is left on my mortgage?", metric: none}
+- {ask: "Should I buy a new car?", metric: none}
+- {ask: "Tell me a joke about money", metric: none}
+- {ask: "Add an expense of 20 dollars", metric: none}
+- {ask: "What is the exchange rate today?", metric: none}

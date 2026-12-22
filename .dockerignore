@@ -1,0 +1,22 @@
+# Keep secrets, data and local clutter out of the image build context.
+.git
+.github
+.env
+.env.*
+!.env.example
+*.env
+service/
+backups/
+backup_csv/
+dbt/profiles.yml
+dbt/budget_project/target/
+dbt/budget_project/logs/
+dbt/budget_project/dbt_packages/
+.streamlit/secrets.toml
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.venv
+docs/
+*.mov
+models/

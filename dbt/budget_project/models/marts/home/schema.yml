@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: mart_home_cash_flow_monthly
+    description: >
+      Home cash-flow Sankey and cards: one row per month x kind x keys; the
+      page adds up the months of the period and builds the flows.
+      {{ doc('paid_from_funds') }}
+    columns:
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [income, direct_income, non_housing, fund_row]
+      - name: fund_kind
+        description: For fund_row - saved, direct_income, other_deposit, repaid or withdrawal.
+      - name: amount
+        data_tests: [not_null]
+  - name: mart_home_moves
+    description: >
+      Home fund and account transfers, one row per move (fund pair dated by
+      its withdrawal side, or a Transfer Out row). {{ doc('fund_transfer') }}
+    columns:
+      - name: move_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [fund, account]

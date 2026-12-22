@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.dev)",
+      "Read(./.env.prod)",
+      "Read(./**/*.env)",
+      "Read(./service/**)",
+      "Read(./backups/**)",
+      "Read(./backup_csv/**)",
+      "Read(./dbt/profiles.yml)",
+      "Read(./.streamlit/secrets.toml)",
+      "Edit(./.env.prod)",
+      "Bash(./prod.sh:*)",
+      "Bash(bash prod.sh:*)",
+      "Bash(docker compose -p budget_prod:*)",
+      "Bash(docker exec budget_db:*)",
+      "Bash(docker exec budget_streamlit:*)",
+      "Bash(cat .env:*)",
+      "Bash(cat .env.prod:*)",
+      "Bash(cat .env.dev:*)",
+      "Read(./**/*.dump)",
+      "Read(./**/*.sql.gz)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard_prod.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ruff_after_edit.py"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: mart_portfolio_account_cash
+    description: >
+      Investment Portfolio: one row per fund and ticked account with the
+      fund's cash balance there (the Current Saving balance). The page adds
+      them as read-only CASH holdings. {{ doc('portfolio_account_cash') }}
+    columns:
+      - name: fund
+        description: Fund (ticked "Investment fund" in Admin > Funds).
+        data_tests: [not_null]
+      - name: account_name
+        description: Account ticked "Cash on Portfolio" in Admin > Accounts.
+        data_tests: [not_null]
+      - name: account_type
+        description: Admin account type (Cash, Non-registered, TFSA, RRSP).
+      - name: asset_class
+        description: The asset class ticked for account cash on Investment Strategy; empty = not picked yet.
+      - name: balance
+        description: Deposits - withdrawals of this fund in this account (CAD).
+        data_tests: [not_null]

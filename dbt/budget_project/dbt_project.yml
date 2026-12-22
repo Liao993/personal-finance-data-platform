@@ -1,0 +1,45 @@
+# dbt project for the finance app's reporting layer (read side only).
+#
+# Data flows one way: the app and the database triggers write the raw tables
+# in the public schema; dbt only reads them and builds views in its own schema
+# (DBT_SCHEMA, e.g. dbt_budget). Layers, each with one job:
+#   models/staging/      stg_*  one view per raw table: rename, cast, flags; no joins
+#   models/intermediate/ int_*  joins and pairing (reusable building blocks)
+#   models/marts/        dim_*, fct_*, mart_*  the only models the app reads
+# Money rules: MONEY_RULES.md (repo root) is the spec; models/docs.md quotes it.
+name: "budget_project"
+version: "1.0.0"
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+profile: "budget_project"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  budget_project:
+    # Views everywhere: always live, no refresh step (a few thousand rows).
+    # Migrations drop these views first (db/drop_dbt_views.sql) so a column
+    # change is never blocked, and dbt run rebuilds them afterwards.
+    +materialized: view
+
+data_tests:
+  budget_project:
+    # The fake seed must be clean (CI fails); on your real data a failing test
+    # is a warning that lists what to fix by hand, never a blocked deploy.
+    +severity: "{{ 'error' if target.name == 'ci' else 'warn' }}"
+    # Failing rows are kept in <schema>_dbt_test__audit (readable by
+    # budget_readonly in pgAdmin).
+    +store_failures: true
+
+flags:
+  # No usage pings to dbt Labs (private finance data; also blocked offline).
+  send_anonymous_usage_stats: false

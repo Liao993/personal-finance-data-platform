@@ -1,0 +1,114 @@
+# docker-compose.yml — BASE
+# Run via: ./dev.sh up  or  ./prod.sh up
+
+services:
+
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # The schema is created by the `migrate` service (dbmate), not by
+    # Postgres' first-start scripts, so dev and prod are built the same way.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      # Code is baked into the image (see Dockerfile). Dev mounts it live
+      # in docker-compose.dev.yml; prod runs the built image.
+      - ./service:/service
+      - ./dbt:/dbt
+      # Local AI models (get-ai-model fills it).
+      - ./models:/models:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      GOOGLE_APPLICATION_CREDENTIALS: /service/google_creds.json
+      GOOGLE_SHEET_ID: ${GOOGLE_SHEET_ID}
+      GOOGLE_SHEET_NAME: ${GOOGLE_SHEET_NAME}
+      DBT_TARGET: ${DBT_TARGET}
+      DBT_SCHEMA: ${DBT_SCHEMA}
+      # AI Chat reads the semantic layer dbt writes here.
+      DBT_PROJECT_DIR: /dbt/budget_project
+      APP_TIMEZONE: ${APP_TIMEZONE:-}
+      # The AI library may never go online from the app (statements and chat stay private).
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      # No usage statistics to Streamlit.
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+
+  dbt:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: dbt run
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DBT_PROFILES_DIR: /dbt
+      DBT_PROJECT_DIR: /dbt/budget_project
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DBT_TARGET: ${DBT_TARGET}
+      DBT_SCHEMA: ${DBT_SCHEMA}
+    volumes:
+      - ./dbt:/dbt
+
+  # Database migrations (dbmate). Not started by `up`; the scripts run it:
+  #   ./dev.sh migrate | ./prod.sh migrate   (or: docker compose run --rm migrate status)
+  # Each file in db/migrations runs once; dbmate records it in the
+  # schema_migrations table so a restart never applies it again.
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2.38.2
+    profiles: ["tools"]
+    entrypoint: ["/bin/sh", "/db/dbmate.sh"]
+    command: ["status"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DBMATE_MIGRATIONS_DIR: /db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+      DBMATE_WAIT: "true"
+    volumes:
+      - ./db:/db:ro
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-change-me-before-use}
+      PGADMIN_DISABLE_POSTFIX: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  pgadmin_data:

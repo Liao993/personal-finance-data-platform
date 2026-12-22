@@ -1,0 +1,74 @@
+# =============================================================================
+# .gitignore — Personal Finance Management App
+# Everything sensitive stays local. Only code and structure go to GitHub.
+# =============================================================================
+ 
+# --- Credentials & environment variables ---
+.env
+.env.dev
+.env.prod
+*.env
+service/google_creds.json
+service/
+
+# --- Real personal data (backups and exports) ---
+backups/
+
+# Allow the seed file — it has fake data only
+
+
+# --- dbt runtime artifacts ---
+dbt/budget_project/target/
+dbt/budget_project/dbt_packages/
+dbt/budget_project/logs/
+.dbt/
+dbt/profiles.yml
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+ 
+# --- Streamlit ---
+.streamlit/secrets.toml
+
+# --- Docker ---
+# (docker-compose files ARE committed — they contain no secrets)
+ 
+# --- Mac noise ---
+.DS_Store
+.AppleDouble
+.LSOverride
+ 
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+ 
+# --- Logs ---
+*.log
+*.err
+/tmp/
+
+
+# Extra Document
+docs/
+
+# --- Claude Code personal settings ---
+.claude/settings.local.json
+CLAUDE.local.md
+
+# dbt anonymous user id (created by dbt on each machine)
+.user.yml
+
+# Local AI model files (downloaded by get-ai-model)
+/models/

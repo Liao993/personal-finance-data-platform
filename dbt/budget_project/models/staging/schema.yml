@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: stg_income
+    description: One row per income row, renamed and flagged. No joins, no rules.
+    columns:
+      - name: income_id
+        data_tests: [unique, not_null]
+      - name: month
+        description: First day of the income's month.
+        data_tests: [not_null]
+      - name: amount
+        data_tests: [not_null]
+      - name: source
+        description: "{{ doc('income_source') }}"
+      - name: payer
+        description: "{{ doc('income_payer') }}"
+      - name: is_one_time
+        description: "The exclude-from-monthly tick. TRUE = {{ doc('one_time_income') }} FALSE = {{ doc('monthly_earning') }}"
+      - name: is_regular
+        description: "{{ doc('regular_income') }}"
+      - name: fund
+        description: Fund a one-time income is paid into.
+
+  - name: stg_expense
+    description: One row per expense row (house Sheet rows included), renamed and flagged.
+    columns:
+      - name: expense_id
+        data_tests: [unique, not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: amount
+        data_tests: [not_null]
+      - name: store
+        description: What was bought / where (expense.items). Card store groups read it.
+      - name: is_fund_paid
+        description: "The fund withdrawal tick. {{ doc('paid_from_funds') }}"
+      - name: paid_from_fund
+        description: Fund that pays a ticked expense.
+      - name: is_travel
+        description: "{{ doc('travel') }}"
+      - name: is_house_sheet_row
+        description: "{{ doc('house_sheet_row') }}"
+      - name: counts_in_monthly_saving
+        description: "{{ doc('non_housing') }}"
+        data_tests: [not_null]
+
+  - name: stg_transactions
+    description: One row per transactions row; amount always positive plus a direction.
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: direction
+        description: in = Deposit / Transfer In, out = Withdrawal / Transfer Out.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["in", "out"]
+      - name: amount
+        description: ABS(amount). Old rows may store withdrawals as positive numbers.
+        data_tests: [not_null]
+      - name: amount_stored
+        description: The amount as stored (signed). Current Saving balances add this.
+      - name: is_fund_transfer
+        description: "{{ doc('fund_transfer') }}"
+      - name: transfer_to_account
+        description: "{{ doc('account_transfer') }}"
+      - name: is_others_money
+        description: "{{ doc('not_my_money') }}"
+      - name: is_saved_from
+        description: "{{ doc('saved_from') }}"
+      - name: is_saving_adjustment
+        description: "{{ doc('emergency_fund') }}"

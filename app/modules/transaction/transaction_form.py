@@ -1,0 +1,50 @@
+import streamlit as st  # type: ignore
+import uuid
+from datetime import datetime
+from utils.css import drop_down_list
+from utils.reference_data import get_accounts, get_fund_categories
+from modules.transaction.transaction_review import record_saving_transaction
+
+
+def transaction_form():
+    form_version = st.session_state.get("transaction_form_version", 0)
+    st.subheader("Record an account transfer")
+
+    drop_down_list()
+
+    transaction_date  = st.date_input(
+        "Transaction Date", datetime.now().date(), key=f"transaction_date_{form_version}"
+    )
+    fund_category     = st.selectbox(
+        "Usable Fund Category", get_fund_categories(), key=f"fund_category_{form_version}"
+    )
+    account_name      = st.selectbox(
+        "Account", get_accounts(), key=f"account_name_{form_version}"
+    )
+    amount            = st.number_input(
+        "Amount", min_value=0.0, key=f"transaction_amount_{form_version}"
+    )
+    source_notes      = st.text_input("Notes (Optional)", key=f"transaction_notes_{form_version}")
+    transfer_to_account = st.selectbox(
+        "Transfer To Account (Different Accounts)",
+        get_accounts(),
+        index=min(2, len(get_accounts()) - 1),
+        key=f"transfer_to_account_{form_version}",
+    )
+    if st.button("Record Transfer"):
+        transfer_group_id = str(uuid.uuid4())
+        record_saving_transaction(
+            transaction_date, account_name, "Transfer Out",
+            -amount, fund_category,
+            source_notes=f"Transfer to {transfer_to_account} {source_notes}",
+            transfer_to_account=transfer_to_account,
+            transfer_group_id=transfer_group_id,
+        )
+        record_saving_transaction(
+            transaction_date, transfer_to_account, "Transfer In",
+            amount, fund_category,
+            source_notes=f"Transfer from {account_name} {source_notes}",
+            transfer_group_id=transfer_group_id,
+        )
+        st.session_state["show_the_form"] = False
+        st.rerun()

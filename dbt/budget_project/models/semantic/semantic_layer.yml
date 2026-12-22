@@ -1,0 +1,632 @@
+# The semantic layer: what every number of the money chatbot (AI Chat page) means.
+#
+# Runs on dbt Core only, no dbt Cloud: `dbt parse` / `dbt run` writes it to
+# target/semantic_manifest.json, and MetricFlow (open source, pinned in
+# requirements.txt) turns "metric + group by + filter + period" into SQL.
+#
+# Three parts:
+#   semantic_models  a table, its dimensions (what you can group or filter by)
+#                    and its measures (columns that can be added up)
+#   metrics          the numbers people ask for, built from measures
+#   config.meta      what the chatbot needs to know about a metric:
+#     ask            the words the local model reads to pick the metric. The
+#                    accuracy depends mostly on these: one clear line each.
+#                    A metric without it can't be asked for directly.
+#     group          its heading under "What can I ask?"
+#     page           where to compare the answer in the app
+#     details        metrics shown under the answer
+#     share_of_earning  the detail to show as % of monthly earning, like the cards
+#     format         money (default), percent or count
+#     words          words that only fit this metric: a question with one of them
+#                    can only get a metric that lists it
+#     leave_out      dimensions the chatbot should not use for this metric
+#     sum_of         add up this dimension's rows instead of the whole period
+#                    (Home works out each fund on its own first)
+#
+# Money rules: MONEY_RULES.md is the spec. The rules live in the marts; this file
+# only adds parts together. To add a metric: README.md, "Semantic layer".
+# YAML spec: dbt 1.11 (the newer one, with metrics inside models, needs 1.12).
+version: 2
+
+semantic_models:
+  # Four views of one table: each has only the dimensions that make sense for its
+  # numbers, so MetricFlow itself refuses e.g. income by spending category.
+  - name: income
+    description: Money that came in, per month.
+    model: ref('sem_money_parts')
+    defaults:
+      agg_time_dimension: income_date
+    primary_entity: income
+    dimensions:
+      - {name: income_date, type: time, expr: month, type_params: {time_granularity: month}}
+      - {name: source, type: categorical}
+      - {name: payer, type: categorical}
+    measures:
+      - {name: monthly_earning, agg: sum, expr: "CASE WHEN part = 'monthly_earning' THEN amount ELSE 0 END"}
+      - {name: investment_income, agg: sum, expr: "CASE WHEN part = 'one_time_investment' THEN amount ELSE 0 END"}
+      - {name: other_one_time_income, agg: sum, expr: "CASE WHEN part = 'one_time_other' THEN amount ELSE 0 END"}
+
+  - name: spending
+    description: Non-housing spending, per month and category.
+    model: ref('sem_money_parts')
+    defaults:
+      agg_time_dimension: spending_date
+    primary_entity: spending
+    dimensions:
+      - {name: spending_date, type: time, expr: month, type_params: {time_granularity: month}}
+      - {name: category, type: categorical}
+    measures:
+      - {name: non_housing_spending, agg: sum, expr: "CASE WHEN part = 'non_housing' THEN amount ELSE 0 END"}
+      - {name: non_housing_from_funds, agg: sum, expr: "CASE WHEN part = 'non_housing_from_funds' THEN amount ELSE 0 END"}
+
+  - name: fund_flows
+    description: Money into, out of and between funds, per month. Housing is a move into the House fund.
+    model: ref('sem_money_parts')
+    defaults:
+      agg_time_dimension: fund_flow_date
+    primary_entity: fund_flow
+    dimensions:
+      - {name: fund_flow_date, type: time, expr: month, type_params: {time_granularity: month}}
+      - {name: fund, type: categorical}
+    measures:
+      - {name: housing_from_earning, agg: sum, expr: "CASE WHEN part = 'housing_deposit' THEN amount ELSE 0 END"}
+      - {name: housing_from_funds, agg: sum, expr: "CASE WHEN part = 'housing_from_funds' THEN amount ELSE 0 END"}
+      - {name: money_from_people, agg: sum, expr: "CASE WHEN part = 'people_money' THEN amount ELSE 0 END"}
+      - {name: emergency_cover, agg: sum, expr: "CASE WHEN part = 'emergency_cover' THEN amount ELSE 0 END"}
+      - {name: monthly_saving, agg: sum, expr: "CASE WHEN part = 'saved' THEN amount ELSE 0 END"}
+      - {name: one_time_saved, agg: sum, expr: "CASE WHEN part = 'one_time_saved' THEN amount ELSE 0 END"}
+      - {name: retirement_moved_in, agg: sum, expr: "CASE WHEN part = 'retirement_moved_in' THEN amount ELSE 0 END"}
+      - {name: fund_deposits, agg: sum, expr: "CASE WHEN part = 'fund_deposit' THEN amount ELSE 0 END"}
+      - {name: fund_withdrawals, agg: sum, expr: "CASE WHEN part = 'fund_withdrawal' THEN amount ELSE 0 END"}
+      - {name: home_money_into_funds, agg: sum, expr: "CASE WHEN part = 'home_fund_in' THEN amount ELSE 0 END"}
+      - {name: home_money_out_of_funds, agg: sum, expr: "CASE WHEN part = 'home_fund_out' THEN amount ELSE 0 END"}
+      - name: long_term_saving
+        agg: sum
+        expr: "CASE WHEN part = 'saved' AND is_long_term_fund THEN amount ELSE 0 END"
+      - name: retirement_saved
+        agg: sum
+        expr: "CASE WHEN part = 'saved' AND fund_type = 'long_term' THEN amount ELSE 0 END"
+      - name: retirement_one_time
+        agg: sum
+        expr: "CASE WHEN part = 'one_time_saved' AND fund_type = 'long_term' THEN amount ELSE 0 END"
+
+  - name: months
+    description: Which months have records.
+    model: ref('sem_money_parts')
+    defaults:
+      agg_time_dimension: month_row_date
+    primary_entity: month_row
+    dimensions:
+      - {name: month_row_date, type: time, expr: month, type_params: {time_granularity: month}}
+    measures:
+      - {name: months_with_data, agg: sum, expr: "CASE WHEN part = 'month_with_data' THEN amount ELSE 0 END"}
+
+  - name: travel
+    description: Every trip expense, dated by the month in the trip's name (Travel page).
+    model: ref('sem_travel')
+    defaults:
+      agg_time_dimension: trip_month
+    entities:
+      - {name: trip_expense, type: primary, expr: expense_id}
+    dimensions:
+      - name: trip_month
+        type: time
+        type_params: {time_granularity: month}
+      - {name: trip, type: categorical}
+      - {name: travel_category, type: categorical}
+    measures:
+      - {name: travel_spending, agg: sum, expr: amount}
+      - {name: travel_paid_by_me, agg: sum, expr: paid_by_me}
+      - {name: travel_paid_by_others, agg: sum, expr: paid_by_others}
+      - {name: trip_count, agg: count_distinct, expr: trip}
+
+  - name: balances
+    description: Today's balance of every fund in every account (Current Saving Status).
+    model: ref('mart_current_saving_balances')
+    defaults:
+      agg_time_dimension: as_of
+    primary_entity: balance_row
+    entities:
+      # Joins to the funds below, so a balance can be filtered by the fund's type.
+      - {name: fund_key, type: foreign, expr: fund}
+    dimensions:
+      - name: as_of
+        type: time
+        expr: (CURRENT_DATE)
+        type_params: {time_granularity: day}
+      - {name: fund, type: categorical}
+      - {name: account_name, type: categorical}
+    measures:
+      - {name: balance, agg: sum}
+
+  - name: funds
+    description: The funds set up in Admin, with their type.
+    model: ref('dim_funds')
+    entities:
+      - {name: fund_key, type: primary, expr: fund}
+    dimensions:
+      - {name: fund_type, type: categorical}
+
+metrics:
+  # --- Money in ---
+  - name: monthly_earning
+    label: "Monthly earning"
+    description: "{{ doc('monthly_earning') }}"
+    type: simple
+    type_params: {measure: monthly_earning}
+    config:
+      meta:
+        group: Money in
+        ask: "money I earned or made, my income, salary, pay"
+        page: "Historical Stats, Total cash card, line Earning (same as Home, Monthly income)"
+
+  - name: investment_income
+    label: "Investment income"
+    description: "One-time income from sources ticked Investment, paid straight into a fund. \"Investment\" on Home."
+    type: simple
+    type_params: {measure: investment_income}
+    config:
+      meta:
+        group: Money in
+        ask: "one-time investment gains, dividends or capital gains paid into a fund"
+        page: "Home, Cash flow, Investment"
+
+  - name: other_one_time_income
+    label: "Other one-time income"
+    description: "One-time income that is not an investment return, paid straight into a fund."
+    type: simple
+    type_params: {measure: other_one_time_income}
+
+  - name: money_from_people
+    label: "Money from people"
+    description: "Deposits into a fund with no income row, e.g. money that is not mine."
+    type: simple
+    type_params: {measure: money_from_people}
+
+  - name: one_time_income
+    label: "One-time income"
+    description: "{{ doc('one_time_income') }}"
+    type: derived
+    type_params:
+      expr: investment_income + other_one_time_income
+      metrics: [investment_income, other_one_time_income]
+    config:
+      meta:
+        group: Money in
+        ask: "one-time income such as a bonus that skipped the monthly budget"
+        page: "Historical Stats, Money in = money out, line One-time income"
+        details: [investment_income, other_one_time_income]
+
+  - name: other_money
+    label: "Other money"
+    description: "Money from people plus one-time income that is not an investment return. Home's Other money."
+    type: derived
+    type_params:
+      expr: other_one_time_income + money_from_people
+      metrics: [other_one_time_income, money_from_people]
+    config:
+      meta:
+        group: Money in
+        ask: "other money that came in from people, not earned and not invested"
+        page: "Home, Cash flow, Other money"
+        details: [other_one_time_income, money_from_people]
+
+  - name: all_deposits
+    label: "All deposits"
+    description: "Everything that came in: monthly earning, investment and other money."
+    type: derived
+    type_params:
+      expr: monthly_earning + investment_income + other_money
+      metrics: [monthly_earning, investment_income, other_money]
+    config:
+      meta:
+        group: Money in
+        ask: "everything that came in, all deposits, all money in together"
+        page: "Home, Cash flow, All deposits"
+        details: [monthly_earning, investment_income, other_money]
+        words: [deposit]
+
+  - name: emergency_cover
+    label: "Emergency fund used"
+    description: "{{ doc('emergency_fund') }}"
+    type: simple
+    type_params: {measure: emergency_cover}
+    config:
+      meta:
+        group: Money in
+        ask: "how much the emergency fund covered in short months"
+        page: "Historical Stats, Total cash card, line Emergency fund"
+
+  - name: total_cash
+    label: "Total cash"
+    description: "{{ doc('total_cash') }}"
+    type: derived
+    type_params:
+      expr: monthly_earning + emergency_cover
+      metrics: [monthly_earning, emergency_cover]
+    config:
+      meta:
+        group: Money in
+        ask: "total cash, earning plus the emergency fund"
+        page: "Historical Stats, Total cash card"
+        details: [monthly_earning, emergency_cover]
+        words: [total cash]
+
+  # --- Spending ---
+  - name: housing_from_earning
+    label: "Housing, from earning"
+    description: "The monthly deposit into the House fund."
+    type: simple
+    type_params: {measure: housing_from_earning}
+
+  - name: housing_from_funds
+    label: "Housing, paid from funds"
+    description: "Money moved into House from other funds, minus moves back."
+    type: simple
+    type_params: {measure: housing_from_funds}
+
+  - name: non_housing_spending
+    label: "Non-housing spending"
+    description: "{{ doc('non_housing') }}"
+    type: simple
+    type_params: {measure: non_housing_spending}
+    config:
+      meta:
+        group: Spending
+        ask: "non-housing spending, everyday spending without the house"
+        page: "Historical Stats, Regular spending card, line Non-housing"
+        leave_out: [category]
+
+  - name: non_housing_from_funds
+    label: "Non-housing, paid from funds"
+    description: "Expenses a fund paid for (not travel)."
+    type: simple
+    type_params: {measure: non_housing_from_funds}
+
+  - name: regular_spending
+    label: "Regular spending"
+    description: "{{ doc('regular_spending') }}"
+    type: derived
+    type_params:
+      expr: housing_from_earning + non_housing_spending
+      metrics: [housing_from_earning, non_housing_spending]
+    config:
+      meta:
+        group: Spending
+        ask: "spending, expenses, how much I spent overall"
+        page: "Historical Stats, Regular spending card (same on Home)"
+        details: [housing_from_earning, non_housing_spending, paid_from_funds]
+
+  - name: paid_from_funds
+    label: "Paid from funds, not included"
+    description: "{{ doc('paid_from_funds') }}"
+    type: derived
+    type_params:
+      expr: housing_from_funds + non_housing_from_funds
+      metrics: [housing_from_funds, non_housing_from_funds]
+
+  - name: total_spending
+    label: "Spending including funds"
+    description: "Regular spending plus what funds paid for. Travel is left out, like on Historical."
+    type: derived
+    type_params:
+      expr: regular_spending + paid_from_funds
+      metrics: [regular_spending, paid_from_funds]
+    config:
+      meta:
+        group: Spending
+        ask: "spending with what funds paid for included too"
+        page: "Historical Stats, first spending chart, whole bar"
+        details: [regular_spending, paid_from_funds]
+
+  - name: housing_spending
+    label: "Housing"
+    description: "The monthly House deposit plus money moved into House from funds."
+    type: derived
+    type_params:
+      expr: housing_from_earning + housing_from_funds
+      metrics: [housing_from_earning, housing_from_funds]
+    config:
+      meta:
+        group: Spending
+        ask: "housing, house, home or rent cost"
+        page: "Historical Stats, Housing card"
+        details: [housing_from_earning, housing_from_funds]
+        share_of_earning: housing_from_earning
+
+  - name: category_spending
+    label: "Category spending"
+    description: "Non-housing spending of a category, from earning and from funds (the category cards)."
+    type: derived
+    type_params:
+      expr: non_housing_spending + non_housing_from_funds
+      metrics: [non_housing_spending, non_housing_from_funds]
+    config:
+      meta:
+        group: Spending
+        ask: "spending on a category such as groceries, food, car, clothes, gifts; which category costs most"
+        page: "Historical Stats, category cards (the category chart shows only the part from earning)"
+        details: [non_housing_spending, non_housing_from_funds]
+        share_of_earning: non_housing_spending
+
+  - name: spending_rate
+    label: "Spending as % of earning"
+    description: "Regular spending divided by monthly earning."
+    type: ratio
+    type_params: {numerator: regular_spending, denominator: monthly_earning}
+    config:
+      meta:
+        group: Spending
+        ask: "what percent or share of my income I spend"
+        page: "Home, Cash flow, % under Regular spending"
+        format: percent
+        details: [regular_spending, monthly_earning]
+
+  # --- Saving ---
+  - name: monthly_saving
+    label: "Monthly saving"
+    description: "{{ doc('fund_saving') }}"
+    type: simple
+    type_params: {measure: monthly_saving}
+    config:
+      meta:
+        group: Saving
+        ask: "how much I saved, money put into savings from earning"
+        page: "Historical Stats, Monthly saving card"
+        details: [long_term_saving, earning_minus_spending]
+
+  - name: earning_minus_spending
+    label: "Earning minus spending (Home)"
+    description: "What is left after regular spending. Home's Monthly saving, before it is split into funds."
+    type: derived
+    type_params:
+      expr: monthly_earning - regular_spending
+      metrics: [monthly_earning, regular_spending]
+
+  - name: saving_rate
+    label: "Saving rate"
+    description: "Monthly saving divided by monthly earning."
+    type: ratio
+    type_params: {numerator: monthly_saving, denominator: monthly_earning}
+    config:
+      meta:
+        group: Saving
+        ask: "saving rate, what percent of my income I save"
+        page: "Historical Stats, Monthly saving card, line saving rate"
+        format: percent
+        details: [monthly_saving, monthly_earning]
+        words: [saving rate, savings rate]
+
+  - name: long_term_saving
+    label: "Long-term saving"
+    description: "{{ doc('long_term_saving') }}"
+    type: simple
+    type_params: {measure: long_term_saving}
+    config:
+      meta:
+        group: Saving
+        ask: "long-term saving, medium-term and retirement together"
+        page: "Historical Stats, Monthly saving card, second line"
+
+  - name: long_term_saving_rate
+    label: "Long-term saving rate"
+    description: "Long-term saving divided by monthly earning."
+    type: ratio
+    type_params: {numerator: long_term_saving, denominator: monthly_earning}
+    config:
+      meta:
+        group: Saving
+        ask: "long-term saving rate in percent"
+        page: "Historical Stats, Saving rate chart, long-term line"
+        format: percent
+        details: [long_term_saving, monthly_earning]
+        words: [saving rate, savings rate]
+
+  - name: retirement_saved
+    label: "Retirement, saved from earning"
+    description: "Saved from deposits into Long-term (retirement) funds."
+    type: simple
+    type_params: {measure: retirement_saved}
+
+  - name: retirement_one_time
+    label: "One-time income into retirement"
+    description: "One-time income paid into Long-term (retirement) funds."
+    type: simple
+    type_params: {measure: retirement_one_time}
+
+  - name: retirement_moved_in
+    label: "Moved in from other funds"
+    description: "Fund transfers into Long-term (retirement) funds, minus moves back out."
+    type: simple
+    type_params: {measure: retirement_moved_in}
+
+  - name: retirement_saving
+    label: "Retirement saving"
+    description: "Money that went into the Long-term (retirement) funds."
+    type: derived
+    type_params:
+      expr: retirement_saved + retirement_one_time + retirement_moved_in
+      metrics: [retirement_saved, retirement_one_time, retirement_moved_in]
+    config:
+      meta:
+        group: Saving
+        ask: "retirement saving, how much I put away for retirement"
+        page: "Historical Stats, Retirement saving card"
+        details: [retirement_saved, retirement_one_time, retirement_moved_in]
+
+  - name: not_split_yet
+    label: "Not split yet"
+    description: "Total cash not spent and not put into a fund yet."
+    type: derived
+    type_params:
+      expr: total_cash - regular_spending - monthly_saving
+      metrics: [total_cash, regular_spending, monthly_saving]
+    config:
+      meta:
+        group: Saving
+        ask: "money not split or not assigned to a fund yet"
+        page: "Historical Stats, Money in = money out, last line"
+        details: [total_cash, regular_spending, monthly_saving]
+
+  - name: months_with_data
+    label: "Months with data"
+    description: "How many months have any record; the average per month divides by it."
+    type: simple
+    type_params: {measure: months_with_data}
+    config:
+      meta:
+        format: count
+
+  # --- Funds ---
+  - name: fund_deposits
+    label: "Deposits into funds"
+    description: "Every deposit into a saving fund, moves between saving funds netted. Historical \"Your funds\"."
+    type: simple
+    type_params: {measure: fund_deposits}
+    config:
+      meta:
+        group: Funds
+        ask: "deposits into a fund, how much went into a fund"
+        page: "Historical Stats, Your funds, Deposits"
+        words: [deposit]
+
+  - name: fund_withdrawals
+    label: "Withdrawals from funds"
+    description: "Everything taken out of a saving fund, trips and moves into House or Loans out included. Historical \"Your funds\"."
+    type: simple
+    type_params: {measure: fund_withdrawals}
+    config:
+      meta:
+        group: Funds
+        ask: "withdrawals, how much was taken out of a fund"
+        page: "Historical Stats, Your funds, Withdrawals"
+        words: [withdraw]
+
+  - name: fund_net_change
+    label: "Net change of funds"
+    description: "Deposits minus withdrawals."
+    type: derived
+    type_params:
+      expr: fund_deposits - fund_withdrawals
+      metrics: [fund_deposits, fund_withdrawals]
+    config:
+      meta:
+        group: Funds
+        ask: "net change, how much a fund grew or shrank"
+        page: "Historical Stats, Your funds, Net change"
+        details: [fund_deposits, fund_withdrawals]
+
+  - name: home_money_into_funds
+    label: "Came into funds"
+    description: "Money that came into a fund: saved, one-time income and money from people."
+    type: simple
+    type_params: {measure: home_money_into_funds}
+
+  - name: home_money_out_of_funds
+    label: "Spent from funds, before moves back"
+    description: "Withdrawals plus moves into House or Loans out, minus moves back."
+    type: simple
+    type_params: {measure: home_money_out_of_funds}
+
+  - name: spent_from_funds
+    label: "Spent from funds"
+    description: "What funds paid for, trips and money moved into House or Loans out included. Never below 0 for a fund."
+    type: derived
+    type_params:
+      expr: "GREATEST(home_money_out_of_funds, 0)"
+      metrics: [home_money_out_of_funds]
+    config:
+      meta:
+        group: Funds
+        ask: "spending paid by my funds or savings, trips included"
+        page: "Home, Cash flow, Spent from funds"
+        sum_of: fund
+
+  - name: kept_in_funds
+    label: "Kept in funds"
+    description: "Money that came into a fund and stayed there. Not the balance."
+    type: derived
+    type_params:
+      expr: "GREATEST(home_money_into_funds - GREATEST(home_money_out_of_funds, 0), 0)"
+      metrics: [home_money_into_funds, home_money_out_of_funds]
+    config:
+      meta:
+        group: Funds
+        ask: "money that came into funds and stayed there, kept in funds"
+        page: "Home, Cash flow, Kept in funds"
+        sum_of: fund
+
+  - name: savings_balance
+    label: "Savings balance"
+    description: "Balance of the saving funds today. House and Loans out are not savings."
+    type: simple
+    type_params: {measure: balance}
+    filter: |
+      {{ Dimension('fund_key__fund_type') }} NOT IN ('house', 'loans')
+    config:
+      meta:
+        group: Funds
+        ask: "balance today, how much I have in savings, in a fund or in an account right now"
+        page: "Current Saving Status, Total"
+        words: [balance, right now]
+
+  - name: loans_out_balance
+    label: "Money owed to you"
+    description: "Balance of the Loans out fund today."
+    type: simple
+    type_params: {measure: balance}
+    filter: |
+      {{ Dimension('fund_key__fund_type') }} = 'loans'
+    config:
+      meta:
+        group: Funds
+        ask: "money people owe me, loans out"
+        page: "Current Saving Status, Loans out row"
+        words: [balance]
+
+  # --- Travel ---
+  - name: travel_spending
+    label: "Travel spending"
+    description: "{{ doc('travel') }}"
+    type: simple
+    type_params: {measure: travel_spending}
+    config:
+      meta:
+        group: Travel
+        ask: "travel, trips, vacation cost; which trip cost most"
+        page: "Traveling Stats, Trip total (added up over the trips)"
+        details: [travel_paid_by_me, travel_paid_by_others]
+
+  - name: travel_paid_by_me
+    label: "Paid by me"
+    description: "Trip spending paid from the travel fund, or with no withdrawal."
+    type: simple
+    type_params: {measure: travel_paid_by_me}
+    config:
+      meta:
+        group: Travel
+        ask: "my own part of a trip, what I paid myself for travel"
+        page: "Traveling Stats, Me"
+
+  - name: travel_paid_by_others
+    label: "Paid by others"
+    description: "Trip spending paid from any other fund."
+    type: simple
+    type_params: {measure: travel_paid_by_others}
+    config:
+      meta:
+        group: Travel
+        ask: "what others or friends paid for a trip"
+        page: "Traveling Stats, Others"
+
+  - name: trip_count
+    label: "Number of trips"
+    description: "How many trips there are."
+    type: simple
+    type_params: {measure: trip_count}
+    config:
+      meta:
+        group: Travel
+        ask: "how many trips I took"
+        page: "Traveling Stats, trip list"
+        format: count

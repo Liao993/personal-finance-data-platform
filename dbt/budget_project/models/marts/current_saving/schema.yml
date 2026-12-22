@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: mart_current_saving_balances
+    description: >
+      Current Saving Status: one row per fund and account with today's
+      balance (stored signed amounts added up, linked expense withdrawals
+      included). The page pivots it, leaves House out and shows Loans out
+      below the Total. {{ doc('loans_out') }}
+    columns:
+      - name: fund
+        description: Fund (fund_category).
+      - name: account_name
+        description: Bank account holding the money.
+      - name: balance
+        description: Deposits - withdrawals (signed, as stored).
+        data_tests: [not_null]

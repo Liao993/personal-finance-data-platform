@@ -1,0 +1,17 @@
+# History of your saving setup (2026-12-14): one dated row per change of a
+# fund's type, % of saving, Adjust order, Display order or pickers (SCD type 2).
+# A snapshot only sees what is there when `dbt snapshot` runs; it runs in
+# ./dev.sh restart, ./prod.sh deploy and ./prod.sh dbt. Two edits between runs
+# collapse into one row, which is fine for settings you change a few times a
+# year. It is a TABLE in its own schema (<dbt schema>_snapshots), so the
+# migrate step, which drops only dbt views, never deletes the history.
+snapshots:
+  - name: fund_settings_history
+    relation: source('app', 'fund_categories')
+    description: One row per version of each fund's settings, valid from dbt_valid_from to dbt_valid_to (NULL = current).
+    config:
+      schema: snapshots
+      unique_key: id
+      strategy: check
+      check_cols: [name, fund_type, saving_pct, adjust_order, display_order, is_trip_fund, is_cover_fund, is_active]
+      hard_deletes: invalidate

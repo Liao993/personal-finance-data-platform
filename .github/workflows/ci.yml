@@ -1,0 +1,53 @@
+# CI: lint, tests and secret scan on every pull request into main.
+# Uses only fake data. No secrets, no prod access.
+#
+# Kept slim to save GitHub Actions minutes (private repo, free plan; every job
+# is billed rounded UP to a whole minute):
+# - runs on pull requests only, not again on the push to main after a merge
+#   (the PR already tested the same code); "Run workflow" button for manual runs
+# - one job instead of two (each job costs at least one billed minute)
+# - a newer push to the same PR cancels the older, still-running run
+# The slower checks live in their own workflows and run only when their files
+# change: database.yml (migrations + dbt) and docker.yml (app image).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Lint, tests and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read  # gitleaks-action lists the PR's commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the secret scan reads every commit of the PR
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          cp requirements.txt /tmp/requirements-ci.txt
+          pip install -r /tmp/requirements-ci.txt pytest ruff
+      - name: Lint (syntax errors and undefined names)
+        run: ruff check --select E9,F63,F7,F82 .
+      - name: Tests
+        run: pytest -q

@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: int_fund_transfer_pairs
+    description: "One row per fund transfer: Withdrawal side paired with its Deposit (group id, or old rows by date + amount + account, one to one). {{ doc('fund_transfer') }}"
+    columns:
+      - name: withdrawal_transaction_id
+        data_tests: [unique, not_null]
+      - name: deposit_transaction_id
+        data_tests: [unique, not_null]
+      - name: match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["transfer_group_id", "date_amount_account"]
+      - name: move_type
+        description: move_between_savings, move_into_house / move_out_of_house, move_into_loans / move_out_of_loans, move_other.
+
+  - name: int_unpaired_fund_transfers
+    description: Fund transfer rows with no partner row. A data issue to fix by hand (Stage 4c test), never read by a page.
+
+  - name: int_income_deposits
+    description: One row per income row with the fund its linked Deposit went into, and whether that is a repayment into Loans out.
+    columns:
+      - name: income_id
+        data_tests: [unique, not_null]
+
+  - name: int_income_labelled
+    description: Each income row with its movement_kind and Home deposit group.
+    columns:
+      - name: income_id
+        data_tests: [unique, not_null]
+
+  - name: int_expense_labelled
+    description: Each expense row with its movement_kind and card store group. {{ doc('card_store_groups') }}
+    columns:
+      - name: expense_id
+        data_tests: [unique, not_null]
+
+  - name: int_transactions_labelled
+    description: Each transactions row with its movement_kind (first matching rule wins, see the SQL header).
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]

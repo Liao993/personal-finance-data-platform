@@ -1,0 +1,50 @@
+# Builds the app image and checks its layout (no secrets inside).
+#
+# Runs only on pull requests that change what the image is built from: the
+# Dockerfile, .dockerignore or requirements*.txt (saves GitHub Actions minutes;
+# app code changes are already covered by the tests in ci.yml). Docker layers
+# are cached between runs. "Run workflow" button for manual runs.
+name: Docker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "requirements.txt"
+      - "requirements-ai.txt"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build app image (cached layers)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: budget-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image contains the app, ETL and dbt code but no secrets
+        run: |
+          docker run --rm budget-app:ci sh -c '
+            test -f /app/Home.py && test -d /app/pages &&
+            test -f /etl/house_pipeline.py &&
+            test -f /dbt/budget_project/models/semantic/semantic_layer.yml &&
+            ! ls -a / /app | grep -E "^\.env" &&
+            echo "image layout OK"'

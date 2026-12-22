@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: time_spine_daily
+    description: One row per day; the calendar dbt's semantic layer requires. No page reads it.
+    time_spine:
+      standard_granularity_column: day
+    columns:
+      - name: day
+        granularity: day
+        data_tests: [unique, not_null]
+
+  - name: sem_money_parts
+    description: >
+      The table behind the money metrics in semantic_layer.yml: one row per
+      month, money part and keys, renamed from the Historical and Home marts
+      (no money rule of its own). {{ doc('regular_spending') }}
+    columns:
+      - name: part
+        description: What the money is (see the model's header).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [monthly_earning, one_time_investment, one_time_other, people_money,
+                         emergency_cover, housing_deposit, non_housing, housing_from_funds,
+                         non_housing_from_funds, saved, one_time_saved, retirement_moved_in,
+                         fund_deposit, fund_withdrawal, home_fund_in, home_fund_out,
+                         month_with_data]
+      - name: month
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: fund
+        description: The fund of the row; empty for parts that have none.
+      - name: is_long_term_fund
+        description: "{{ doc('long_term_saving') }}"
+      - name: amount
+        description: Positive, except moves back out of House or a fund (negative).
+        data_tests: [not_null]
+
+  - name: sem_travel
+    description: >
+      The table behind the travel metrics in semantic_layer.yml: one row per
+      expense on the Travel page, with the trip's month from its name. {{ doc('travel') }}
+    columns:
+      - name: expense_id
+        data_tests: [unique, not_null]
+      - name: trip_month
+        description: First day of the month in the trip name (Place-MMYYYY).
+        data_tests: [not_null]

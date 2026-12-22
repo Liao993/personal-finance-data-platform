@@ -1,0 +1,44 @@
+# docker-compose.prod.yml — PRODUCTION overrides
+# Run via: ./prod.sh up
+
+services:
+
+  db:
+    container_name: budget_db
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - budget_network_prod
+
+  app:
+    container_name: budget_streamlit
+    restart: unless-stopped
+    ports:
+      # Only reachable from this computer.
+      - "127.0.0.1:8501:8501"
+    environment:
+      APP_ENV: production
+    networks:
+      - budget_network_prod
+  dbt:
+    container_name: budget_dbt
+    environment:
+      APP_ENV: production
+    networks:
+      - budget_network_prod
+  migrate:
+    networks:
+      - budget_network_prod
+  pgadmin:
+    container_name: budget_pgadmin
+    ports:
+      - "127.0.0.1:5051:80"
+    networks:
+      - budget_network_prod
+      
+networks:
+  budget_network_prod:
+    name: budget_network_prod
+volumes:
+  postgres_data:
