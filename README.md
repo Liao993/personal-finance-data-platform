@@ -20,9 +20,9 @@ a fake seed and documentation only.
 
 ## Demo (73 seconds)
 
-[![Demo: a statement upload, dbt lineage, the cash flow page and the AI chat](media/demo.gif)](media/demo.mp4)
+![Demo: a statement upload, dbt lineage and tests, the dashboards and the AI chat](media/demo.gif)
 
-**[Watch the full video](media/demo.mp4)**
+**[Download the video (MP4)](media/demo.mp4?raw=true)**
 
 ## Where to look
 
