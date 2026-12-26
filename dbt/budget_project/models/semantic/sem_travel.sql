@@ -6,11 +6,7 @@
 SELECT
     e.expense_id,
     e.trip,
-    COALESCE(
-        CASE WHEN TRIM(e.trip) ~ '^\S.*-(0[1-9]|1[0-2])(19|20)[0-9]{2}$'
-             THEN to_date(RIGHT(TRIM(e.trip), 6), 'MMYYYY') END,
-        date_trunc('month', t.first_day)::date
-    )                                           AS trip_month,
+    t.trip_month,
     COALESCE(e.travel_category, 'Others')::text AS travel_category,
     e.amount,
     e.paid_by_me,

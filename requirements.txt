@@ -12,13 +12,7 @@ dbt-postgres==1.11.0
 # Turns the metrics of dbt's semantic_layer.yml into SQL for AI Chat (no dbt Cloud).
 dbt-metricflow==0.16.0
 metricflow==0.214.0
-bcrypt # For password hashing
-python-jose[cryptography] # For JWT token generation
-passlib # For password hashing
 pydantic
-scikit-learn
-streamlit-aggrid
-seaborn
 gspread           # Add this line
 google-auth       # Often needed as a dependency for gspread
 sqlalchemy

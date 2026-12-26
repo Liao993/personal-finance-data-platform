@@ -195,6 +195,7 @@ backup_copy_set() (
         return 0
     fi
     mkdir -p "$copy_dir"
+    chmod 700 "$copy_dir" 2>/dev/null || true
     copy_dir="$(cd "$copy_dir" && pwd -P)"
     [[ "$copy_dir" != "$BACKUP_DIR" ]] || _bk_die "BACKUP_COPY_DIR is the same folder as BACKUP_DIR"
     case "$copy_dir/" in "$(cd "$SCRIPT_DIR" && pwd -P)"/*) _bk_die "BACKUP_COPY_DIR is inside the project folder" ;; esac

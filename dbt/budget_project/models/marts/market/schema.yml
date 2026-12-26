@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: mart_market_rates
+    description: >
+      AI Chat: one row per public Bank of Canada rate with its newest value and
+      the value a year before. Source: Bank of Canada. Not used by any report.
+    columns:
+      - name: series
+        description: policy_rate and prime_rate (%), cpi (consumer price index), usd_cad (CAD for 1 USD).
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [policy_rate, prime_rate, cpi, usd_cad]
+      - name: date
+        description: Day (cpi - month) of the newest value.
+        data_tests: [not_null]
+      - name: value
+        description: The newest value.
+        data_tests: [not_null]
+      - name: date_year_before
+        description: Day of the value a year before; empty when there is none.
+      - name: value_year_before
+        description: The last value published on or before one year earlier.
+      - name: change_pct
+        description: Change over that year in %; for cpi this is inflation.
+unit_tests:
+  - name: inflation_is_the_change_of_cpi_over_a_year
+    model: mart_market_rates
+    given:
+      - input: source('app', 'bank_of_canada_rates')
+        rows:
+          - {series: cpi, date: "2025-10-01", value: 160.0}
+          - {series: cpi, date: "2025-11-01", value: 150.0}
+          - {series: cpi, date: "2026-11-01", value: 153.0}
+          - {series: usd_cad, date: "2026-11-02", value: 1.4}
+    expect:
+      rows:
+        - {series: cpi, date: "2026-11-01", value: 153.0, date_year_before: "2025-11-01", value_year_before: 150.0, change_pct: "2.00"}
+        - {series: usd_cad, date: "2026-11-02", value: 1.4, date_year_before: null, value_year_before: null, change_pct: null}

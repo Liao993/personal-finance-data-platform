@@ -16,6 +16,22 @@ ad hoc SQL in [sql/README.md](sql/README.md).
 ./prod.sh up          # start production stack (app :8501); applies pending migrations
 ```
 
+### Keeping the data safe
+
+The app has no login. What protects the data is that it runs only on this Mac:
+
+- Every port (app, pgAdmin, dev database) listens on `127.0.0.1`, so other devices on the
+  same Wi-Fi can't open it. The production database has no port at all.
+  `tests/test_compose_security.py` fails if a port is ever opened wider.
+- The Google Sheet key (`service/`) is mounted in production only, read-only.
+- `prod.sh` makes `.env.prod` and `service/` readable by your Mac user only.
+- Backups are **not encrypted by the app**. Turn on FileVault for the Mac, and encrypt the
+  external drive that holds the project or the second copy. A backup folder on the Desktop
+  also goes to iCloud if "Desktop & Documents Folders" is synced there.
+
+Don't put this app on a public server as it is: it would first need a login, HTTPS, a
+hosted encrypted database and its own backups.
+
 ### Database migrations (dbmate)
 
 The schema lives in **`db/migrations/`**, one SQL file per change, applied by
@@ -214,31 +230,57 @@ Requires Docker and a `.env.dev` / `.env.prod` file with database passwords and 
 Upload Expense reads every card with the same rules and compares the rows with the totals
 printed on the statement. A small AI model reads only the lines the rules cannot place, so
 most statements never use it. AI Chat uses a second small model to work out which number
-you ask about. Install both once per computer (7 GB on disk; one is loaded at a time, about
-4 GB of memory; give Docker Desktop at least 6 GB in Settings > Resources):
+you ask about, and a very small third one to find the right explanation. Install all three once per computer (6 GB on disk; one is loaded at a time, up to
+4.5 GB of memory; give Docker Desktop at least 6 GB in Settings > Resources):
 
 ```bash
-./prod.sh get-ai-model     # Qwen2.5-1.5B (statements) + Qwen3-1.7B (chat) into ./models
+./prod.sh get-ai-model
 ```
 
-Already have the statement model? The same command adds only the new one. Without them Upload
+This puts Qwen2.5-1.5B (statements), Qwen3-1.7B (chat numbers) and bge-small (chat
+explanations, 67 MB) into `./models`; files that are already there are not downloaded again. Models downloaded
+before 25 December 2026 are in an older file format the app no longer reads, so run it once more
+after that deploy. The old `*.safetensors` files can then be deleted. Without the models Upload
 Expense still works (unclear lines are listed for you to add by hand); AI Chat does not.
 
 **Where statements go: nowhere.** The PDF is opened in the memory of the app on this
 computer. `get-ai-model` is the only step that uses the internet, and it only downloads. The
-app loads the model from disk with the Transformers library in offline mode, runs no code
+app runs the model with the llama.cpp library inside its own container, runs no code
 from the model's publisher, and writes no statement text to logs. To see for yourself, turn
 Wi-Fi off and upload a statement.
 
 #### AI Chat: check it and teach it
 
 ```bash
-./prod.sh chat-check       # every chat number equals its page (read-only, prints no amounts)
-./dev.sh chat-score        # how often the model picks the right number (invented questions)
+./prod.sh chat-check
+./dev.sh chat-score
 ```
+
+`chat-check` compares every chat number with its page and checks that every worked example
+adds up (read-only, prints no amounts). `chat-score` asks invented questions and counts the
+right answers.
 
 - **Wrong amount for the right number**: run `chat-check`, then fix the metric in
   `dbt/budget_project/models/semantic/semantic_layer.yml`.
-- **Wrong number for the question**: open "How was this worked out?" under the answer, copy the
-  lines into `app/modules/money_chat/examples.yml`, correct `metric` / `show`, and replace real
+- **Wrong number for the question**: open "How was this worked out?" under the answer, then
+  "Teach the chat", copy the lines into `app/modules/money_chat/examples.yml`, correct `metric` / `show`, and replace real
   names. Add a *different* wording to `test_questions.yml` and run `chat-score`.
+- **Wrong or missing explanation**: edit the card in
+  `app/modules/money_chat/knowledge/*.yml` (its `answer`, or add your wording to `ask`), then
+  run `chat-score`. A rule that changes in `MONEY_RULES.md` changes on its card too.
+- **Your own explanation or investment idea**: AI Chat, **Questions, notes, ratings**, **My notes**. No code,
+  no restart. It stays in your database.
+- **What to improve first**: rate answers with the thumbs; **Questions, notes, ratings** > **Ratings** lists
+  the questions that went wrong.
+
+The page keeps five conversations and never deletes one by itself.
+
+Interest rate, inflation and US dollar questions use public Bank of Canada figures. The daily
+price job (`schedule-prices`) refreshes them; to download them by hand:
+
+```bash
+./prod.sh get-market-data
+```
+
+The request names four public series and a start date, nothing about you. Without it, the chat
+says the figures are not downloaded yet; everything else works.

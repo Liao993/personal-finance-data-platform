@@ -16,7 +16,7 @@ one `{% docs %}` block per term, and column descriptions reuse those blocks.
 | `models/sources.yml` | `source('app', ...)` | Declare the raw tables with tests | Only the app and triggers write them |
 | `models/staging/` | `stg_` | One view per raw table: rename, cast, flags | No joins, no business rules |
 | `models/intermediate/` | `int_` | Fund-transfer pairs, income deposits, one labelled model per raw table (movement_kind rules) | Building blocks, not read by the app |
-| `models/marts/core/` | `dim_`, `fct_` | Admin lists as dimensions; `fct_money_movements`, the labelled ledger | The only models the app reads |
+| `models/marts/core/` | `dim_`, `fct_` | Admin lists as dimensions; `fct_money_movements`, the labelled ledger | Queries of your own, and the marts that have moved onto it (see "The ledger" below) |
 | `models/marts/<page>/` | `mart_` | One mart per page: `current_saving/`, `travel/`, `historical/`, `home/`, `portfolio/` | Page-shaped aggregates; Python keeps period maths, %, charts |
 | `models/semantic/` | `sem_` | `semantic_layer.yml` (metrics) on two long views of the marts | The only thing AI Chat reads |
 | `snapshots/` | | `fund_settings_history`: one dated row per change of a fund's type, %, or order (SCD type 2) | A table in `<schema>_snapshots`, never dropped |
@@ -44,6 +44,10 @@ To add a metric:
 2. Compare it with its page in `app/jobs/check_chat_numbers.py`, `./dev.sh chat-check`.
 3. Add two example questions to `app/modules/money_chat/examples.yml` and other
    wordings to `test_questions.yml`, then `./dev.sh chat-score`.
+
+The chat explains every metric ("how is that calculated?") from its description and
+formula, so keep the description plain. A better explanation is a card in
+`app/modules/money_chat/knowledge/`.
 
 With dbt-metricflow installed, `mf validate-configs` checks the file and
 `mf query --metrics regular_spending --group-by metric_time__year` runs a metric.
@@ -89,7 +93,8 @@ GROUP BY 1, 2 ORDER BY 1, 3 DESC;
   paired, withdrawal signs. Check 5 (moves into House) is a list:
   `analyses/moves_into_house.sql` (`dbt compile`, then paste into pgAdmin).
 - Singular tests in `tests/`: `assert_ledger_keeps_every_row` (every source row
-  in the ledger exactly once); `assert_seed_has_every_kind` (CI only).
+  in the ledger exactly once); `assert_fund_moves_counted_once` (Home and
+  Historical show each fund transfer once); `assert_seed_has_every_kind` (CI only).
 - Severity: **error** in CI (`target: ci`, the fake seed must be clean),
   **warn** everywhere else (fix your data by hand; a deploy is never blocked).
 - `tests/test_dbt_project.py` (pytest) checks that dbt is pinned, every model

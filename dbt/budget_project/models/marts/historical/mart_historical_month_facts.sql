@@ -102,19 +102,11 @@ facts AS (
     GROUP BY m.month, m.fund
 
     UNION ALL
-    -- Every fund transfer pair (old pairs without a group id match on date,
-    -- amount and account), dated by the withdrawal side.
-    SELECT 'fund_move', w.month, w.fund, d.fund, NULL, NULL, NULL, NULL, NULL, SUM(w.amount)
-    FROM t AS w
-    JOIN t AS d
-      ON d.is_fund_transfer AND d.transaction_type = 'Deposit'
-     AND (d.transfer_group_id = w.transfer_group_id
-          OR (w.transfer_group_id IS NULL AND d.transfer_group_id IS NULL
-              AND d.transaction_date = w.transaction_date AND d.amount = w.amount
-              AND d.account_name = w.account_name
-              AND d.fund IS DISTINCT FROM w.fund))
-    WHERE w.is_fund_transfer AND w.transaction_type = 'Withdrawal'
-    GROUP BY w.month, w.fund, d.fund
+    -- Every fund transfer pair, dated by the withdrawal side. The pairing rule
+    -- lives in int_fund_transfer_pairs only.
+    SELECT 'fund_move', p.month, p.from_fund, p.to_fund, NULL, NULL, NULL, NULL, NULL, SUM(p.amount)
+    FROM {{ ref('int_fund_transfer_pairs') }} AS p
+    GROUP BY p.month, p.from_fund, p.to_fund
 
     UNION ALL
     SELECT 'other_deposit', t.month, t.fund, NULL, NULL, NULL, NULL, NULL, NULL, SUM(t.amount)

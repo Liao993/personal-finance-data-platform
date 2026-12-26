@@ -1,6 +1,6 @@
 -- migrate:up
 -- Fund types, saving %, orders and default-fund pickers (owner decision
--- 2026-12-13, thread "Redesign savings split with percentage funds").
+-- 2026-12-13).
 --
 -- Until now the reports found special funds by a role, and each role could
 -- belong to one fund only. From now on:

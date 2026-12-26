@@ -198,6 +198,91 @@ def test_missing_model_keeps_the_rows_and_says_so(monkeypatch, tmp_path):
     assert result.check.status == MISMATCH
 
 
+# --- Two layouts in one statement ------------------------------------------------
+
+MIXED_REPLY = "Oct 11 | FLOWER MARKET | 24.20\nOct 14 | BIKE REPAIR CO | 40.00"
+
+
+@pytest.mark.parametrize("in_column", [True, False])
+def test_ai_reads_the_second_layout_of_a_mixed_statement(in_column):
+    asked = []
+
+    def ask(text):
+        asked.append(text)
+        return MIXED_REPLY
+    result = read(fake.mixed_layouts(in_column=in_column), ask=ask)
+    assert as_rows(result) == fake.MIXED_EXPENSES
+    assert not result.needs_care and result.ai_rows == 2 and result.unclear == []
+    assert len(asked) == 1 and "Purchases" not in asked[0]  # a total is not a purchase
+
+
+@pytest.mark.parametrize("in_column", [True, False])
+def test_lines_of_the_second_layout_are_listed_when_the_ai_cannot_help(in_column):
+    result = read(fake.mixed_layouts(in_column=in_column), ask=lambda text: "NONE")
+    assert result.check.status == MISMATCH
+    assert result.check.difference == Decimal("64.20")
+    assert [line for line in result.unclear if line.startswith("Bought")] == [
+        "Bought Oct 11 for $24.20", "Bought Oct 14 for $40.00"]
+    assert not any("Purchases" in line for line in result.unclear)
+
+
+def test_missing_model_still_lists_the_second_layout(monkeypatch, tmp_path):
+    monkeypatch.setattr(local_ai, "MODEL_DIR", tmp_path)
+    result = read(fake.mixed_layouts(in_column=False), ask=local_ai.ask_model)
+    assert result.ai_problem and "Bought Oct 11 for $24.20" in result.unclear
+
+
+def test_an_advert_read_as_a_purchase_is_not_kept():
+    result = read(fake.mixed_layouts(in_column=False),
+                  ask=lambda text: "? | Refer a friend and save | 75.00\n" + MIXED_REPLY)
+    assert as_rows(result) == fake.MIXED_EXPENSES and result.ai_rows == 2
+
+
+def test_rows_that_pass_the_printed_total_are_listed_not_added():
+    result = read(fake.mixed_layouts(in_column=False),
+                  ask=lambda text: "? | Refer a friend and save | 75.00")
+    assert len(result.expenses) == 3 and result.ai_rows == 0
+    assert result.check.status == MISMATCH and len(result.unclear) == 3
+
+
+def test_lines_outside_the_column_are_listed_without_a_total():
+    file = fake.pdf([
+        [(40, "Statement period Mar 1, 2026 to Mar 31, 2026")],
+        [(40, "Mar 3"), (160, "BAKERY"), fake.right(400, "$11.00")],
+        [(40, "FLORIST bought for $8.00")],
+    ])
+    assert read(file).unclear == ["FLORIST bought for $8.00"]
+
+
+@pytest.mark.parametrize("second_line", [
+    [(160, "Card purchase"), fake.right(400, "$25.00")],               # no date: the row above's
+    [(80, "Mar 9"), (160, "Card purchase"), fake.right(400, "$25.00")],  # a date, elsewhere
+])
+def test_right_sums_with_the_shop_on_the_line_above_need_care(second_line):
+    file = fake.pdf([
+        [(40, "Statement period Mar 1, 2026 to Mar 31, 2026")],
+        [(40, "Purchases $96.00")],
+        [(40, "Mar 3"), (160, "BAKERY"), fake.right(400, "$11.00")],
+        [(40, "Mar 5"), (160, "CINEMA"), fake.right(400, "$30.00")],
+        [(160, "FLOWER MARKET")], second_line,
+        [(40, "Mar 20"), (160, "GARAGE"), fake.right(400, "$30.00")],
+    ])
+    result = read(file)
+    assert result.check.status == MATCH and result.needs_care and result.rows_in_doubt == 1
+    assert "Card purchase $25.00" in result.warnings[0]
+
+
+def test_a_second_line_under_normal_rows_is_not_a_warning():
+    """Many cards print the town under each shop."""
+    file = fake.pdf([
+        [(40, "Statement period Mar 1, 2026 to Mar 31, 2026")],
+        [(40, "Purchases $41.00")],
+        [(40, "Mar 3"), (160, "BAKERY"), fake.right(400, "$11.00")], [(160, "OTTAWA ON")],
+        [(40, "Mar 5"), (160, "CINEMA"), fake.right(400, "$30.00")], [(160, "KINGSTON ON")],
+    ])
+    assert not read(file).needs_care
+
+
 # --- Values --------------------------------------------------------------------
 
 @pytest.mark.parametrize("text", ["2026-08-09", "Aug 9, 2026", "AUG 09 2026", "9 Aug 2026",

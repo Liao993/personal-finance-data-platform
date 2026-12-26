@@ -903,10 +903,12 @@ BEGIN
     ('2025-09-01', 'Main Chequing', 'Withdrawal', -250.00, 'House',              'Roof repair cheaper', TRUE, g),
     ('2025-09-01', 'Main Chequing', 'Deposit',     250.00, 'Medium-term Saving', 'Roof repair cheaper', TRUE, g);
 
-    -- An old fund transfer pair from before group ids (matched on date,
-    -- amount and account).
+    -- Two identical old fund transfers on one day, from before group ids
+    -- (matched on date, amount and account): two moves, never four.
     INSERT INTO transactions (date, account_name, transaction_type, amount, fund_category,
                               source_notes, fund_transfer) VALUES
+    ('2024-11-05', 'Main Chequing', 'Withdrawal', -75.00, 'Traveling Funds', 'Old fund transfer', TRUE),
+    ('2024-11-05', 'Main Chequing', 'Deposit',     75.00, 'Emergency Funds', 'Old fund transfer', TRUE),
     ('2024-11-05', 'Main Chequing', 'Withdrawal', -75.00, 'Traveling Funds', 'Old fund transfer', TRUE),
     ('2024-11-05', 'Main Chequing', 'Deposit',     75.00, 'Emergency Funds', 'Old fund transfer', TRUE);
 
@@ -962,6 +964,21 @@ BEGIN
     UPDATE fund_categories SET is_investment_fund = fund_type NOT IN ('house', 'loans');
     UPDATE asset_classes SET portfolio_cash = FALSE WHERE name <> 'HISA / Cash ETF';
     UPDATE asset_classes SET portfolio_cash = TRUE WHERE name = 'HISA / Cash ETF';
+END
+$$;
+
+-- Bank of Canada rates for AI Chat (migration 20261227010000): INVENTED values.
+DO $$
+BEGIN
+    IF to_regclass('bank_of_canada_rates') IS NULL THEN
+        RETURN;
+    END IF;
+    TRUNCATE TABLE bank_of_canada_rates;
+    INSERT INTO bank_of_canada_rates (series, date, value) VALUES
+        ('policy_rate', '2024-12-02', 3.00), ('policy_rate', '2025-12-02', 2.00),
+        ('prime_rate',  '2024-12-04', 5.20), ('prime_rate',  '2025-12-03', 4.20),
+        ('cpi',         '2024-11-01', 200.0), ('cpi',        '2025-11-01', 205.0),
+        ('usd_cad',     '2024-12-02', 1.3000), ('usd_cad',   '2025-12-02', 1.3500);
 END
 $$;
 

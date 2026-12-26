@@ -1,6 +1,7 @@
 import streamlit as st  # type: ignore
 
 from backend.trip_backend import fetch_trip_rows
+from modules.traveling_stats.components.compare_view import compare_view
 from modules.traveling_stats.components.trip_category_chart import category_chart
 from modules.traveling_stats.middle_layer.select_trip import selected_the_trip
 from modules.traveling_stats.middle_layer.trip_summary import (
@@ -26,6 +27,14 @@ def traveling_stats():
     trip = selected_the_trip()
     if trip is None:
         return
+    this_trip, compare = st.tabs(["This trip", "Compare trips"])
+    with this_trip:
+        _this_trip(trip)
+    with compare:
+        compare_view(trip)
+
+
+def _this_trip(trip: str) -> None:
     rows = fetch_trip_rows(trip)
     if rows.empty:
         st.warning("No spending in the selected trip.")

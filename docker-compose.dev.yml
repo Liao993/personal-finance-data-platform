@@ -6,7 +6,8 @@ services:
   db:
     container_name: budget_db_dev
     ports:
-      - "5433:5432"
+      # Only reachable from this computer, like prod.
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data_dev:/var/lib/postgresql/data
     networks:
@@ -15,7 +16,7 @@ services:
   app:
     container_name: budget_streamlit_dev
     ports:
-      - "8502:8501"
+      - "127.0.0.1:8502:8501"
     volumes:
       # Live code reload in development only.
       - ./app:/app

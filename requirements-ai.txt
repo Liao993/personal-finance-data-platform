@@ -1,6 +1,6 @@
-# Local AI for statement upload (app/modules/upload_pdf/reader/local_ai.py).
-# Installed by the Dockerfile only; the tests run without it. PyTorch comes
-# from its CPU-only index: the default Linux build adds gigabytes for GPUs.
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.16.0+cpu
-transformers==5.27.1
+# Local AI for AI Chat and statement upload (app/utils/local_model.py).
+# Installed by the Dockerfile only; the tests run without it. llama-cpp-python
+# is compiled while the image is built (see the flags there). huggingface_hub
+# only downloads the models (app/jobs/get_ai_models.py).
+llama-cpp-python==0.3.38
+huggingface_hub==2.8.0

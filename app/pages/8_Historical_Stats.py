@@ -205,6 +205,7 @@ def _kpis(sel, chart_names) -> None:
     groups = {"grocery": ("grocery",), "car": ("car", "gas"),
               "giving": ("donation", "gifts")}
     # (title, amount, amount the year before, lines, definition, delta colour, suffix)
+    # Card colours, in the same order: charts.CARD_COLORS.
     row1 = [
         ("Total cash", now.total_cash, lambda t, c: t.earning, cash_lines,
          "Monthly earning (income not ticked \"exclude from monthly\", any source) + "
@@ -259,7 +260,8 @@ def _kpis(sel, chart_names) -> None:
               "only the part from earning.",
             "normal" if key == "giving" else "inverse", "",
         ))
-    st.markdown(KPI_CSS, unsafe_allow_html=True)
+    st.markdown(KPI_CSS + charts.card_css(), unsafe_allow_html=True)
+    card_names = iter(charts.CARD_COLORS)
     show_all = st.toggle(
         "Show all card details", key="historical_kpi_details",
         help="Off: each card shows its number, with its breakdown behind a Details "
@@ -276,7 +278,8 @@ def _kpis(sel, chart_names) -> None:
                 if not old and value:
                     # Nothing the year before: same "new" as the category chart.
                     delta, color, arrow = f"new (nothing in {sel.kpi_key - 1})", "off", "off"
-            with col.container(border=True, height="stretch"):
+            with col.container(border=True, height="stretch",
+                               key=f"historical_card_{next(card_names)}"):
                 st.metric(title, _money(value), delta=delta, delta_color=color,
                           delta_arrow=arrow, help=md(help_text))
                 if show_all:
@@ -514,7 +517,12 @@ def historical_page() -> None:
             if by_cat.empty:
                 st.info("No regular spending in this period.")
             else:
-                st.plotly_chart(charts.category_month_chart(by_cat, unit, sel.labels), width="stretch")
+                st.plotly_chart(charts.category_month_chart(
+                    by_cat, unit, sel.labels, fixed={
+                        chart_names["grocery"]: charts.GROCERY_COLOR,
+                        chart_names["car"]: charts.CAR_COLOR,
+                        chart_names["donation"]: charts.DONATION_COLOR,
+                    }), width="stretch")
 
     with top_right:
         st.subheader("Spending by category (non-housing)")

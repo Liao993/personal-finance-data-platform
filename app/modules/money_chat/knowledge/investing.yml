@@ -1,0 +1,190 @@
+# Investing ideas and how this app uses them, for AI Chat. Keys are explained in
+# money_rules.yml. General knowledge only: no advice to buy or sell a product.
+# Yearly limits change, so they are never written here.
+- id: pe_ratio
+  title: What P/E is
+  ask: ["What is a P/E ratio?", "What does price to earnings mean?", "Is a low P/E good?"]
+  answer: |
+    Price ÷ earnings per share: how many dollars you pay for one dollar of yearly profit. A low P/E
+    can mean a cheap stock or a company in trouble, so compare it with the **same** company's normal
+    P/E and check that earnings are not falling.
+
+    **In this app:** that is your stock rule. See *How do my buy signals work?*
+  source: General investing idea; your rule is in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: eps
+  title: What EPS is
+  ask: ["What is EPS?", "What are earnings per share?", "What is the difference between trailing and forward EPS?"]
+  answer: |
+    Earnings per share: the company's profit divided by its number of shares. **Trailing** is the
+    last 12 months (a fact), **forward** is what analysts expect for the next year (a guess).
+
+    **In this app:** a stock only passes your rule when trailing EPS is above 0 and the outlook is
+    not getting worse.
+  source: General investing idea; your rule is in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: buy_signals
+  title: How your buy signals work
+  ask: ["How do my buy signals work?", "What is my rule for buying stocks?", "How is buy below calculated?", "When does the app say buy?", "How does the 52-week high rule work?"]
+  answer: |
+    **ETFs:** how far the price is below its 52-week high. Each step you reach lets you use a part
+    of your dip reserve.
+
+    **Individual stocks**, in this order:
+    1. **Quality:** EPS above 0 and earnings not getting worse, else *Don't add*.
+    2. **Price:** today's P/E compared with the stock's normal P/E. At or below normal is a buy
+       zone; the deeper, the bigger the part. Above it: *Wait* or *Avoid adding*.
+    3. **Size cap:** a stock above your cap (% of its fund) is *Over cap*.
+
+    You set every step and limit on Investment Strategy. The rule has no sell signal.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: rebalancing
+  title: What rebalancing is
+  ask: ["What is rebalancing?", "How often should I rebalance?", "What does off target mean?", "How do I get back to my target allocation?"]
+  answer: |
+    Bringing your mix back to the plan after prices moved it. The gentle way is to put **new money**
+    into what is under target; selling is only needed when that is not enough. Many people check
+    once or twice a year, or when a class is about 5 points off.
+
+    **In this app:** each fund has its own plan, and a gap of 5 points or more is flagged. Ask
+    *"Am I on target?"* or *"Where should 1000 dollars of new money go?"*
+  source: General investing idea; the 5-point flag is in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: new_money
+  title: How new money is split over your targets
+  ask: ["How do you decide where new money goes?", "How is the split of new money calculated?"]
+  answer: |
+    For one fund, without selling anything:
+    1. Add the new money to the fund's value and take each target % of that.
+    2. Subtract what each class holds now. What is missing is its shortfall.
+    3. Share the new money in proportion to the shortfalls, so the class furthest behind gets most.
+
+    **Example:** a fund holds 600 in stocks and 400 in bonds, the plan is 80% / 20%, and 200 comes in.
+    The targets are 960 and 240 of 1,200, so stocks are 360 short and bonds 0: all 200 goes to stocks.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: asset_allocation
+  title: What asset allocation is
+  ask: ["What is asset allocation?", "What does diversification mean?", "Why is it good to spread money over many investments?", "Why not put everything in one stock?"]
+  answer: |
+    How your money is spread over kinds of investments: global stocks, bonds, cash and so on. It
+    decides most of how much a portfolio swings. Spreading out means one bad company or country
+    hurts less.
+
+    **In this app:** every holding has an asset class, and each fund has a target % per class.
+  source: General investing idea; your classes are in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: time_horizon
+  title: Which money to invest in what
+  ask: ["Should I invest my short-term savings in stocks?", "How does the time horizon change what I invest in?", "Why does my medium-term fund hold cash?", "Where should money go that I need in a few years?"]
+  answer: |
+    The sooner you need the money, the less of it should be able to fall. A common guide: needed
+    within about 3 years, keep it in cash or a GIC; 3 to 10 years, a mix with bonds; longer, mostly
+    stock ETFs, because there is time to recover from a fall.
+
+    **In this app:** this is why each fund (its purpose) has its own plan, not each bank account.
+  source: General investing idea
+  page: pages/12_Investment_Portfolio.py
+- id: etf
+  title: What an ETF is
+  ask: ["What is an ETF?", "What does exchange-traded fund mean?", "What is the difference between an ETF and a stock?", "What is MER?"]
+  answer: |
+    A fund that trades like a stock and holds many companies or bonds at once. The **MER** is its
+    yearly cost as a %, taken from the price without you seeing a bill, so a lower MER leaves more
+    for you. One stock is one company; an ETF spreads the risk.
+
+    **In this app:** ETFs use the 52-week-high steps, individual stocks use the P/E rule.
+  source: General investing idea
+  page: pages/12_Investment_Portfolio.py
+- id: dca
+  title: What dollar-cost averaging is
+  ask: ["What is dollar-cost averaging?", "Should I invest all at once or bit by bit?", "lump sum or monthly amounts"]
+  answer: |
+    Investing the same amount on fixed dates whatever the price. You buy more units when prices are
+    low, and you don't have to guess the best day. A lump sum has often done better on average,
+    because markets rise more often than they fall, but it feels worse if prices drop right after.
+  source: General investing idea
+- id: tfsa_vs_rrsp
+  title: TFSA or RRSP
+  ask: ["What is the difference between a TFSA and an RRSP?", "TFSA or RRSP, which first?"]
+  answer: |
+    - **TFSA:** no tax break going in, no tax coming out. Room you take out comes back on January 1
+      of the next year.
+    - **RRSP:** the contribution lowers this year's taxable income; withdrawals are taxed as income.
+      New room is 18% of last year's earned income, up to a yearly maximum.
+
+    An RRSP helps most when your tax rate now is higher than it will be when you take the money out.
+  source: Canada Revenue Agency
+  link: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account.html
+  page: pages/11_TFSA_RRSP.py
+- id: tfsa_withdraw
+  title: What happens when you take money out of a TFSA
+  ask: ["What happens if I withdraw from my TFSA?", "Can I put money back in my TFSA the same year?", "What if I put too much in my TFSA?"]
+  answer: |
+    The room comes back on **January 1 of the next year**, not right away. Putting it back in the
+    same year without other room is an over-contribution, taxed at 1% per month on the extra amount.
+
+    **In this app:** withdrawals are shown but not added back to the room, so raise your limit
+    yourself in January.
+  source: Canada Revenue Agency
+  link: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/withdraw.html
+  page: pages/11_TFSA_RRSP.py
+- id: gic
+  title: What a GIC is
+  ask: ["What is a GIC?", "GIC or high interest savings account?"]
+  answer: |
+    A deposit at a bank for a fixed time at a fixed rate. The amount can't fall, but you usually
+    can't take it out early. A high-interest savings account pays a rate that can change and lets
+    you take the money out.
+
+    **In this app:** enter both as type *Cash* in Manage Holdings, units = the amount.
+  source: General investing idea; recording is in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: dividend
+  title: What dividends are
+  ask: ["What is a dividend?", "What is dividend yield?", "Do dividends count in my gain?", "Are dividends included in the gain?"]
+  answer: |
+    A part of the profit a company pays out in cash. **Yield** is the yearly dividend ÷ the price. A
+    very high yield is often a warning that the price fell for a reason.
+
+    **In this app:** dividends that stay in the account are not recorded, so the potential gain
+    leaves them out.
+  source: General investing idea; recording is in MONEY_RULES.md
+  page: pages/12_Investment_Portfolio.py
+- id: gain
+  title: How the potential gain is calculated
+  ask: ["How is my gain calculated?", "What is book value?", "What does potential gain or loss mean?"]
+  answer: |
+    Potential gain = market value − book value. Book value = units × the average price you paid. It
+    is *potential* because nothing is sold yet. Holdings with no book price are left out, dividends
+    are not included, and US holdings use today's exchange rate for both values, so their gain is
+    approximate.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: market_value
+  title: How the portfolio value is calculated
+  ask: ["How is portfolio value calculated?", "What is market value?", "Which exchange rate does the portfolio use?"]
+  answer: |
+    Units × the latest fetched price, with US dollars at the latest USD to CAD rate. Cash and GICs
+    are their amount, and accounts ticked *Cash on Portfolio* are added by themselves. It is never
+    the money you deposited.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: inflation
+  title: What inflation does to savings
+  ask: ["What is inflation?", "What does inflation do to my cash?", "What is a real return?"]
+  answer: |
+    Prices going up over time, so the same money buys less. Your **real** return is what you earned
+    minus inflation: 3% interest with 2% inflation is about 1% real. Cash that earns less than
+    inflation slowly loses buying power.
+  source: General investing idea
+- id: emergency_size
+  title: How big an emergency fund should be
+  ask: ["How big should my emergency fund be?", "How many months of expenses should I keep?"]
+  answer: |
+    A common guide is 3 to 6 months of spending, more with an uncertain income, kept in cash and not
+    invested. Ask *"What is my average spending per month?"* and *"balance of my emergency fund"*
+    to compare.
+  source: General investing idea
+  page: pages/7_Current_Saving_Status.py

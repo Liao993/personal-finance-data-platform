@@ -6,13 +6,21 @@
 # --- Credentials & environment variables ---
 .env
 .env.dev
-.env.prod
+.env.*
+!.env.example
 *.env
-service/google_creds.json
 service/
 
 # --- Real personal data (backups and exports) ---
 backups/
+# Exports and statements saved into the project folder by mistake
+*.dump
+*.sql.gz
+*.csv
+!etl/dev_house_sheet.csv
+*.xlsx
+*.xls
+*.pdf
 
 # Allow the seed file — it has fake data only
 

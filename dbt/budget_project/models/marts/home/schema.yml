@@ -22,6 +22,9 @@ models:
       Home fund and account transfers, one row per move (fund pair dated by
       its withdrawal side, or a Transfer Out row). {{ doc('fund_transfer') }}
     columns:
+      - name: transaction_id
+        description: The withdrawal side (fund) or the Transfer Out row (account); one row each, so no move is counted twice.
+        data_tests: [not_null, unique]
       - name: move_type
         data_tests:
           - not_null

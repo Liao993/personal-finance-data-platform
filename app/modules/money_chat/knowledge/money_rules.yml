@@ -1,0 +1,299 @@
+# How this app counts money: short answers from MONEY_RULES.md, for AI Chat.
+# The chat finds the card that fits a question and shows it word for word, so an
+# answer can never be made up. Keep a card in step with MONEY_RULES.md.
+#
+#   id      short name, used by knowledge_questions.yml
+#   title   shown above the answer
+#   ask     everyday ways to ask for it (what the search reads, with the title)
+#   answer  the text shown (Markdown)
+#   source  where it comes from; a "MONEY_RULES.md, <heading>" must exist
+#   page    the page to open (optional)
+#   sum     a worked example with your own numbers for the year asked about:
+#           [sign, metric] lines, "=" checks the lines above it add up
+#   also    metrics shown under the sum but not part of it
+#   story   the same example as a sentence: {period} and {metric names} are filled in
+#   all_years  true = the example adds up all years when no period is named
+#
+# Never write a real name or amount here: this file is on GitHub.
+- id: cash_flow
+  title: How cash flow is calculated
+  ask: ["How is cash flow calculated?", "How does the money flow add up?", "money in minus money out"]
+  answer: |
+    **Total cash** is your monthly earning plus what the Emergency fund covered. From it the app
+    takes regular spending (housing and everyday spending) and then what you saved. What is left
+    is money you have not split into funds yet.
+
+    Three things are kept out of this sum:
+    - **Moving** money between saving funds or bank accounts changes nothing: it is neither
+      spending nor saving.
+    - **Withdrawing** from a fund to pay for something is real spending, but it does not lower
+      this year's saving. That money was saved earlier.
+    - **Moving money into House** from another fund counts as housing paid from funds.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  sum: [["+", monthly_earning], ["+", emergency_cover], ["=", total_cash], ["-", regular_spending], ["-", monthly_saving], ["=", not_split_yet]]
+  also: [paid_from_funds, fund_deposits, fund_withdrawals, fund_net_change]
+  story: |
+    In {period} you earned **{monthly_earning}** and spent **{regular_spending}** of it, so you saved
+    **{monthly_saving}**. Your funds also paid **{paid_from_funds}** of spending. That did not lower
+    the saving, because the money was saved before.
+- id: monthly_saving
+  title: How monthly saving is calculated
+  ask: ["How is my saving calculated?", "How is monthly saving worked out?", "What counts as saving?"]
+  answer: |
+    Monthly saving = monthly earning − regular spending. The Monthly Saving page splits it into
+    funds by each fund's **%**, as deposits named *saved from YYYY MM*.
+
+    - Withdrawing from a fund later does **not** lower the saving of any month.
+    - Moving money between funds is not saving.
+    - If a month spends more than it earned, it saves $0 and the Emergency fund covers the gap.
+  source: MONEY_RULES.md, Monthly Saving Calculation
+  page: pages/5_Monthly_Saving_Calculation.py
+  sum: [["+", monthly_earning], ["+", emergency_cover], ["-", regular_spending], ["-", not_split_yet], ["=", monthly_saving]]
+  also: [long_term_saving, saving_rate]
+  story: |
+    In {period} you earned **{monthly_earning}** and spent **{regular_spending}**, so you saved
+    **{monthly_saving}**, which is {saving_rate} of your earning.
+- id: retirement_saving
+  title: How retirement saving is calculated
+  ask: ["How is retirement saving calculated?", "What counts as retirement savings?", "How do you work out money put away for retirement?"]
+  answer: |
+    Retirement saving is everything that went **into** your Long-term (retirement) funds:
+    1. saved from your monthly earning,
+    2. one-time income put straight into the fund (a stock gain, a bonus),
+    3. money moved in from other funds, minus money moved back out.
+
+    Gains inside the investment account are not counted until you cash them out.
+  source: MONEY_RULES.md, Historical Stats
+  page: pages/8_Historical_Stats.py
+  sum: [["+", retirement_saved], ["+", retirement_one_time], ["+", retirement_moved_in], ["=", retirement_saving]]
+  also: [retirement_saving_rate]
+  story: |
+    In {period} you put **{retirement_saving}** into retirement: {retirement_saved} saved from
+    earning, {retirement_one_time} of one-time income and {retirement_moved_in} moved in from other
+    funds. The part from earning is {retirement_saving_rate} of what you earned; only that part
+    counts in the %.
+- id: long_term_saving
+  title: What long-term saving is
+  ask: ["What is long-term saving?", "How is long-term saving calculated?"]
+  answer: |
+    The *saved from* deposits into funds of type Medium-term or Long-term (retirement).
+    Withdrawals are never taken off, because the money taken out may have been saved in an
+    earlier year.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  also: [long_term_saving_rate, long_term_saving]
+- id: saving_rate
+  title: How the saving rate is calculated
+  ask: ["How is the saving rate calculated?", "What does saving rate mean?"]
+  answer: |
+    Saving rate = monthly saving ÷ monthly earning. One-time income and money taken from funds
+    are not in either number.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  also: [monthly_saving, monthly_earning, saving_rate]
+  story: "In {period}: {monthly_saving} ÷ {monthly_earning} = **{saving_rate}**."
+- id: regular_spending
+  title: How regular spending is calculated
+  ask: ["What is regular spending?", "How is spending calculated?", "What counts as spending?"]
+  answer: |
+    Regular spending = **housing** (the monthly deposit into the House fund) + **non-housing**
+    (every expense without the fund withdrawal tick). Travel is never regular spending, and
+    expenses a fund paid for are shown apart.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  sum: [["+", housing_from_earning], ["+", non_housing_spending], ["=", regular_spending]]
+  also: [paid_from_funds]
+- id: housing
+  title: How housing cost is counted
+  ask: ["How is housing calculated?", "What counts as housing cost?", "Why is my mortgage not an expense?"]
+  answer: |
+    Money counts as housing on the day it moves **into the House fund**: the monthly deposit
+    (regular spending), plus money moved in from other funds for a big house cost. Moving it back
+    cancels it. The mortgage and bills themselves come from the Google Sheet and only show on
+    House Expenses, so nothing is counted twice.
+  source: MONEY_RULES.md, The words
+  page: pages/10_House_Expenses.py
+  sum: [["+", housing_from_earning], ["+", housing_from_funds], ["=", housing_spending]]
+- id: earning
+  title: What counts as monthly earning
+  ask: ["What counts as income?", "How is monthly earning calculated?", "Is cashback income?", "Does a tax refund count as income?"]
+  answer: |
+    Every income row that is **not** ticked *exclude from monthly calculation*, from any source:
+    pay, tax refund, cashback, monthly interest. It pays regular spending and makes the monthly
+    saving. Every % on Historical is a share of it.
+  source: MONEY_RULES.md, The words
+  page: pages/1_Earning_Input.py
+  also: [monthly_earning]
+- id: one_time_income
+  title: What one-time income is
+  ask: ["What is one-time income?", "What does exclude from monthly mean?", "How do I record a bonus, a prize or a stock gain?"]
+  answer: |
+    Income you tick *exclude from monthly calculation* on Earning Input, such as a stock gain or a
+    bonus you bank. It goes straight into the fund you pick, as one deposit. It is not monthly
+    earning and never in a %.
+  source: MONEY_RULES.md, The words
+  page: pages/1_Earning_Input.py
+  sum: [["+", investment_income], ["+", other_one_time_income], ["=", one_time_income]]
+- id: total_cash
+  title: How total cash is calculated
+  ask: ["What is total cash?", "How is total cash calculated?"]
+  answer: Total cash = monthly earning + what the Emergency fund covered in short months.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  sum: [["+", monthly_earning], ["+", emergency_cover], ["=", total_cash]]
+- id: paid_from_funds
+  title: What "paid from funds" means
+  ask: ["What does paid from funds mean?", "What happens when a fund pays for an expense?", "Does a withdrawal lower my saving?"]
+  answer: |
+    Spending that savings paid for: expenses ticked *fund withdrawal required*, plus money moved
+    into House from other funds. It is real spending, but it is not regular spending and does not
+    lower the monthly saving, because the money was saved earlier.
+  source: MONEY_RULES.md, The words
+  page: pages/8_Historical_Stats.py
+  sum: [["+", housing_from_funds], ["+", non_housing_from_funds], ["=", paid_from_funds]]
+- id: fund_balance
+  title: How a fund's balance is calculated
+  ask: ["How is a fund balance calculated?", "How is the savings balance calculated?", "Why is my fund below zero?"]
+  answer: |
+    Balance = deposits − withdrawals, over all years. Moving money between funds lowers one and
+    raises the other. A fund goes below $0 when more was spent from it than it received. House and
+    Loans out are not savings, so they are not in the total.
+  source: MONEY_RULES.md, Current Saving Status
+  page: pages/7_Current_Saving_Status.py
+  sum: [["+", fund_deposits], ["-", fund_withdrawals], ["=", fund_net_change]]
+  all_years: true
+- id: fund_transfer
+  title: What a fund transfer does
+  ask: ["What is a fund transfer?", "How do I move money between funds?", "Is moving money between funds spending?"]
+  answer: |
+    Record it on **Transactions > Fund Transfer**. It writes a withdrawal from one fund and a
+    deposit into the other. Between saving funds it is not income and not spending: only the
+    balances change. Into **House** or **Loans out** it counts as spent from that fund, and
+    moving it back undoes it.
+  source: MONEY_RULES.md, The fund rules in one line each
+  page: pages/6_Transactions.py
+- id: account_transfer
+  title: How to move money between bank accounts
+  ask: ["How do I record an account transfer?", "I moved money from chequing to another bank account", "Fund transfer or account transfer, which one?"]
+  answer: |
+    Record it on **Transactions > Account Transfer**. The fund stays the same, so no balance per
+    fund changes. It writes *Transfer Out* and *Transfer In*. Only these count for TFSA and RRSP
+    room.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/6_Transactions.py
+- id: tfsa_recorded
+  title: How TFSA and RRSP amounts are recorded
+  ask: ["How is the TFSA amount recorded?", "How is my TFSA contribution calculated?", "How is RRSP room worked out in this app?", "How do I record a TFSA contribution?"]
+  answer: |
+    Record money you put in on **Transactions > Account Transfer**, from chequing to the TFSA or
+    RRSP account. The TFSA / RRSP page then counts:
+
+    - **Contributions** = *Transfer In* rows into accounts with TFSA (or RRSP) in the name.
+    - **Withdrawals** = *Transfer Out* rows from them.
+    - **Room left** = the limits you typed per year − all contributions.
+
+    *Deposit* rows are left out, because they can be interest or gains, which use no room. The page
+    does **not** add withdrawals back to the room; the CRA does that on January 1 of the next year.
+  source: TFSA / RRSP page, "How are contributions and withdrawals calculated?"
+  page: pages/11_TFSA_RRSP.py
+- id: tfsa_limit
+  title: Where the TFSA and RRSP limits come from
+  ask: ["Where do I change my TFSA limit?", "How do I update the RRSP contribution limit?"]
+  answer: |
+    You type them: **TFSA / RRSP > Edit contribution limits by year**, one amount per year. The
+    page adds up the years. Compare it with your CRA My Account once a year.
+  source: TFSA / RRSP page
+  page: pages/11_TFSA_RRSP.py
+- id: short_month
+  title: What happens in a short month
+  ask: ["What happens when I spend more than I earn?", "When is the emergency fund used?", "What is the adjustment withdrawal?", "Why was money taken out of the emergency fund automatically?"]
+  answer: |
+    Enter the expenses as normal, without a fund tick, then save the month on Monthly Saving. The
+    app cuts that month's deposits in **Adjust order**, each down to $0. The rest is one withdrawal
+    from the Short-month cover fund, named *saved from YYYY MM - adjustment*. House is never cut.
+  source: MONEY_RULES.md, Automatic database rules (triggers)
+  page: pages/5_Monthly_Saving_Calculation.py
+- id: rerun
+  title: When to use Rerun Calculation
+  ask: ["When should I rerun the calculation?", "What does Rerun Calculation do?", "How do I change the split of a saved month?"]
+  answer: |
+    Only to split one month again, for example when the house amount changed. It uses **today's %**
+    and replaces that month's *saved from* deposits. Edited expenses and income need no rerun: the
+    first fund in Adjust order takes the difference by itself.
+  source: MONEY_RULES.md, Automatic database rules (triggers)
+  page: pages/5_Monthly_Saving_Calculation.py
+- id: split_percent
+  title: How the saving is split into funds
+  ask: ["How do I change how much goes into each fund?", "How is the saving split between funds?", "Where do I set the percent of saving?"]
+  answer: |
+    Each fund has a **% of saving** in **Admin > Categories & accounts > Funds**. On Monthly Saving
+    you can change the % for one month, or type an amount by hand; the % must add up to 100. The
+    first fund in Adjust order takes the cents left over from rounding.
+  source: MONEY_RULES.md, Monthly Saving Calculation
+  page: pages/5_Monthly_Saving_Calculation.py
+- id: lending
+  title: How to record money you lend
+  ask: ["How do I record a loan to a friend?", "I lent money to someone", "How do I record money a friend owes me?", "A friend paid me back"]
+  answer: |
+    - **Lend it:** Transactions > Fund Transfer, from your fund into **Loans out**.
+    - **Paid back:** a fund transfer from Loans out to your fund.
+    - **Never paid back:** a plain *Withdrawal* from Loans out.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/6_Transactions.py
+- id: prepaid
+  title: How to record paying for a friend
+  ask: ["I paid for a friend on my card", "How do I record an expense someone will pay me back for?"]
+  answer: |
+    - **You pay:** enter the expense, tick *fund withdrawal required* and pick **Loans out**.
+    - **Paid back:** Transactions > Deposit / Withdrawal, a *Deposit* into Loans out.
+    - **Never paid back:** untick the fund withdrawal in Admin > Expenses. It becomes your spending.
+      Don't delete the expense.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/2_Manual_Expense_Input.py
+- id: not_my_money
+  title: How to record money that is not yours
+  ask: ["How do I record a damage deposit?", "I borrowed money from a friend", "money that is not mine"]
+  answer: |
+    Use **Transactions > Deposit / Withdrawal**: a *Deposit* when it arrives, a *Withdrawal* when
+    you give it back. It is never income or spending. Tip: make a fund per person, so you see what
+    you still hold.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/6_Transactions.py
+- id: refund
+  title: How to record a refund
+  ask: ["How do I record a refund?", "I returned something I bought", "I entered a wrong amount"]
+  answer: |
+    Change the amount in **Admin > Expenses**, or delete the expense for a full refund. The saving of
+    that month follows by itself.
+  source: MONEY_RULES.md, Automatic database rules (triggers)
+  page: pages/13_Admin.py
+- id: points
+  title: How to record reward points and cashback
+  ask: ["How do I record reward points?", "How do I enter a credit card welcome bonus?", "Where do I record cashback?"]
+  answer: |
+    - **Points used at the till:** a discount. Enter only the cash you paid.
+    - **Welcome bonus:** the expense at full price, plus income with source *Points rewards*.
+    - **Statement credit:** one income row, source *Points rewards*.
+    - **Cashback and tax refunds:** normal income.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/1_Earning_Input.py
+- id: travel
+  title: How travel is counted
+  ask: ["Is travel part of my spending?", "Why are trips not on Historical?", "How is a trip cost calculated?"]
+  answer: |
+    Travel is never regular spending. Its money counts when you save it into the travel fund, so
+    Historical leaves trips out. Traveling Stats adds up every expense with that trip's name;
+    *Me* is what the travel fund paid (or no fund), *Others* is what another fund paid.
+  source: MONEY_RULES.md, Traveling Spending Stats
+  page: pages/9_Traveling_Spending_Stats.py
+  sum: [["+", travel_paid_by_me], ["+", travel_paid_by_others], ["=", travel_spending]]
+- id: portfolio_vs_saving
+  title: Why the portfolio and the savings balance differ
+  ask: ["Why is my portfolio worth more than my savings balance?", "Are investment gains counted as income?", "Are dividends recorded?"]
+  answer: |
+    The portfolio shows **today's market value**. Current Saving shows the money you put in. Gains,
+    dividends and interest stay inside the account and are not recorded, so the two differ. When
+    you cash out a gain, record it on Earning Input with *exclude from monthly calculation* ticked.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py

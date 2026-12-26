@@ -47,7 +47,7 @@ def _months_back(today: dt.date, months: int) -> tuple[int, int]:
     return index // 12, index % 12 + 1
 
 
-def _joined(first: Period, last: Period) -> Period:
+def joined(first: Period, last: Period) -> Period:
     return Period(f"{first.label} to {last.label}", first.start, last.end)
 
 
@@ -107,10 +107,10 @@ def read_periods(question: str, today: dt.date) -> list[Period]:
     if match:
         count = int(match[1]) if match[1].isdigit() else NUMBERS[match[1]]
         if match[2] == "year":
-            return [_joined(year_period(today.year - count + 1), year_period(today.year))]
+            return [joined(year_period(today.year - count + 1), year_period(today.year))]
         # Full months only: this month is not finished.
         first = month_period(*_months_back(today, count))
-        return [_joined(first, month_period(*_months_back(today, 1)))]
+        return [joined(first, month_period(*_months_back(today, 1)))]
     if re.search(r"\b(all time|all years|every year|ever|overall|since the (start|beginning))\b", text):
         return [ALL_YEARS]
     periods = sorted(dict.fromkeys(_named_periods(text, today) + _relative_periods(text, today)),
@@ -122,7 +122,7 @@ def read_periods(question: str, today: dt.date) -> list[Period]:
     if len(periods) == 2 and re.search(r"\b(from|between)\b.*\b(to|and|until|till)\b|\b(to|until|till|through)\b"
                                        r"|20\d\d ?[-–] ?20\d\d", text) \
             and not re.search(r"\b(vs|versus|compared?|than|difference)\b", text):
-        return [_joined(*periods)]
+        return [joined(*periods)]
     return periods
 
 
@@ -139,6 +139,7 @@ class Names:
     trips: tuple[str, ...] = ()
     travel_categories: tuple[str, ...] = ()
     accounts: tuple[str, ...] = ()
+    stores: tuple[str, ...] = ()  # items and notes of the expenses, in small letters
 
 
 # Everyday words for the categories that have a fixed chart key (Admin).

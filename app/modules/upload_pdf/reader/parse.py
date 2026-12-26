@@ -77,6 +77,7 @@ class ParsedStatement:
     warnings: list[str] = field(default_factory=list)
     day_first: bool = True
     dash_separators: bool = False  # "SHOP - $5.00" is not a refund
+    outside: list[Line] = field(default_factory=list)  # like unclear, but not in the amount column
 
 
 @dataclass
@@ -288,10 +289,10 @@ def parse_statement(lines: list[Line], filename: str | None = None) -> ParsedSta
         value = abs(amount.amount) if dash_separators and amount.loose_dash else amount.amount
         transactions.append(Transaction(date, items, value, row.line.page, index))
 
-    unclear = _unclear_lines(lines, used, columns_by_page, bool(transactions))
+    unclear, outside = _unclear_lines(lines, used, columns_by_page, bool(transactions))
     unused = [line for index, line in enumerate(lines) if index not in used]
     return ParsedStatement(transactions, unclear, unused, end_for_year, warnings, day_first,
-                           dash_separators)
+                           dash_separators, outside)
 
 
 def same_text_on_most_rows(transactions: list[Transaction]) -> bool:
@@ -304,13 +305,46 @@ def same_text_on_most_rows(transactions: list[Transaction]) -> bool:
 
 def without_rows(parsed: ParsedStatement, lines: list[Line]) -> ParsedStatement:
     """The same statement as if the rules had read nothing, for a second reading."""
-    return replace(parsed, transactions=[], unused=lines,
-                   unclear=_unclear_lines(lines, set(), {}, False, need_words=False))
+    unclear, _ = _unclear_lines(lines, set(), {}, False, need_words=False)
+    return replace(parsed, transactions=[], unused=lines, unclear=unclear, outside=[])
 
 
-def _unclear_lines(lines, used, columns_by_page, found_rows: bool, need_words: bool = True) -> list[Line]:
-    """Lines with money that may be transactions the rules could not place."""
-    unclear = []
+def rows_to_check(transactions: list[Transaction], parsed: ParsedStatement,
+                  lines: list[Line]) -> list[Transaction]:
+    """Rows whose shop is probably printed on the line above, where no row came
+    from ("FLOWER MARKET" over "Bought Oct 11 for $24.20"). The sums cannot show
+    this. Text above a row is often only the end of the row before it, so the
+    row itself must look different from the others too."""
+    unused = {line.number: line for line in parsed.unused}
+    starts = {line.number: (line, line.x0(start[0].start))
+              for line in lines if (start := _starts_with_date(line))}
+    xs = [starts[t.line_number][1] for t in transactions if t.line_number in starts]
+    usual = max(xs, key=lambda x: sum(abs(x - y) <= COLUMN_TOLERANCE for y in xs)) if xs else 0
+
+    def looks_different(row: Transaction) -> bool:
+        start = starts.get(row.line_number)
+        return (row.read_by != "rules" or start is None or bool(find_dates(row.items))
+                or abs(start[1] - usual) > COLUMN_TOLERANCE)
+
+    found = []
+    for row in transactions:
+        above = unused.get(row.line_number - 1)
+        if (row.is_payment or above is None or above.page != row.page or find_money(above.text)
+                or not re.search(r"[A-Za-z]{3}", above.text) or SUMMARY_LINE.search(above.text)
+                or FOREIGN_DETAIL.search(above.text) or _AMOUNT_HEADER.search(above.text)):
+            continue
+        # The AI may already have taken the shop from the line above.
+        own = set(re.findall(r"\w+", lines[row.line_number].text.lower()))
+        if set(re.findall(r"\w+", row.items.lower())) <= own and looks_different(row):
+            found.append(row)
+    return found
+
+
+def _unclear_lines(lines, used, columns_by_page, found_rows: bool,
+                   need_words: bool = True) -> tuple[list[Line], list[Line]]:
+    """Lines with money that may be transactions the rules could not place:
+    (likely ones, those whose amount is outside the amount column)."""
+    unclear, outside = [], []
     for index, line in enumerate(lines):
         if index in used or SUMMARY_LINE.search(line.text) or FOREIGN_DETAIL.search(line.text):
             continue
@@ -325,4 +359,6 @@ def _unclear_lines(lines, used, columns_by_page, found_rows: bool, need_words: b
             )
         if not found_rows or in_column or _starts_with_date(line):
             unclear.append(line)
-    return unclear
+        else:
+            outside.append(line)
+    return unclear, outside

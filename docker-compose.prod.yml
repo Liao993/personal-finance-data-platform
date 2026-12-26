@@ -17,6 +17,9 @@ services:
     ports:
       # Only reachable from this computer.
       - "127.0.0.1:8501:8501"
+    volumes:
+      # Google Sheet key: prod only, and the app can only read it.
+      - ./service:/service:ro
     environment:
       APP_ENV: production
     networks:

@@ -35,4 +35,7 @@ def read_all_names() -> Names:
         travel_categories=_column("SELECT DISTINCT travel_category FROM {schema}.sem_travel "
                                   "ORDER BY travel_category"),
         accounts=_column("SELECT account_name FROM {schema}.dim_accounts ORDER BY account_name"),
+        stores=_column("SELECT DISTINCT lower(text) FROM expense, "
+                       "LATERAL (VALUES (items), (source_notes)) AS t(text) "
+                       "WHERE text IS NOT NULL AND source_notes IS DISTINCT FROM 'House_Sheet'"),
     )

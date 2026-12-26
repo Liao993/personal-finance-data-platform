@@ -13,9 +13,9 @@ from modules.portfolio.components.allocation_views import (
     by_account_view, by_fund_view, portfolio_kpis,
 )
 from modules.portfolio.components.holdings_table import display_holdings_table
-from modules.portfolio.components.dip_signals import (action_legend, dip_steps_editor,
-                                                      daily_report_box, dip_summary_line,
-                                                      eps_rule_editor, watchlist_editor)
+from modules.portfolio.components.dip_signals import (action_legend, daily_report_box,
+                                                      dip_steps_editor, eps_rule_editor,
+                                                      watchlist_editor)
 from modules.portfolio.components.holdings_editor import holdings_editor
 from modules.portfolio.components.targets_editor import targets_editor
 
@@ -114,9 +114,9 @@ def render_dashboard_mode():
     df, classes, funds = data["holdings"], data["classes"], data["funds"]
     signals, allocation = data["signals"], data["allocation"]
 
-    # Top = KPI cards only (2026-12-15); signals live in All holdings.
+    # Today's report = what to buy; All holdings = how they are doing. Nothing
+    # is shown in both (2026-12-26).
     portfolio_kpis(df, funds)
-    dip_summary_line(signals, allocation)
     daily_report_box(signals, allocation)
     st.divider()
     by_fund_view(df, data["targets"], classes, funds)
@@ -124,13 +124,8 @@ def render_dashboard_mode():
     by_account_view(df, classes, funds)
     st.divider()
     st.subheader("All holdings")
-    st.markdown("Your holdings **plus your watch list**. **Action**: ETFs = dip step vs the "
-                "52-week high; stocks = quality gate, then **P/E vs normal P/E** zone "
-                "(Moderate buy / Buy / Strong buy / Wait / Avoid adding). **Buy below** = the "
-                "price to set your order at; **Next level** = the deeper zone. Gains green, "
-                "losses red. Filters and Sort by change Top 3 to watch and the table.")
-    action_legend(data["steps"], data["stock_steps"], data["stock_cap"])
-    display_holdings_table(signals, allocation)
+    display_holdings_table(signals, lambda: action_legend(
+        data["steps"], data["stock_steps"], data["stock_cap"]))
 
 
 def render_targets_mode():

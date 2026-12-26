@@ -13,6 +13,8 @@ not contain "refund".
 """
 from __future__ import annotations
 
+import re
+
 from utils.travel_paid_by import others_paid_sql
 
 # Transactions: what a row is linked to.
@@ -144,6 +146,16 @@ class _Where:
             clause = _negated(clause)
         self.add(clause, param)
 
+    def words(self, columns: list[str], filters: dict):
+        """Every word of `words` is in at least one of the columns (AI Chat's search)."""
+        for word in filters.get("words") or []:
+            if len(word) <= 2:  # "A" is a name of its own, not every word with an a
+                clause, value = "{} ~* %s", rf"\m{re.escape(word)}\M"
+            else:
+                clause, value = "{} ILIKE %s", f"%{_like_text(word)}%"
+            self.add("(" + " OR ".join(clause.format(column) for column in columns) + ")",
+                     *[value] * len(columns))
+
     def flag(self, column: str, value):
         """value: True / False / None (both)."""
         if value is not None:
@@ -177,6 +189,8 @@ def income_query(filters: dict) -> tuple[str, list]:
     w = _Where()
     w.date_range("i.date", filters)
     w.eq("i.id", filters.get("id"))
+    w.words(["i.source", "i.payer", "i.notes"], filters)
+    w.any_of("i.source", filters, "sources")
     w.text("i.source", filters, "source_contains")
     w.any_of("i.payer", filters, "payers")
     w.text("i.notes", filters, "notes_contains")
@@ -199,6 +213,7 @@ def transaction_query(filters: dict) -> tuple[str, list]:
     w = _Where()
     w.date_range("t.date", filters)
     w.eq("t.transaction_id", filters.get("id"))
+    w.words(["t.source_notes", "t.account_name", "t.fund_category", "t.trip"], filters)
     w.any_of("t.transaction_type", filters, "transaction_types")
     w.any_of("t.account_name", filters, "accounts")
     w.any_of("t.transfer_to_account", filters, "transfer_to_accounts")
@@ -233,6 +248,7 @@ def expense_query(filters: dict) -> tuple[str, list]:
     w = _Where()
     w.date_range("e.date", filters)
     w.eq("e.id", filters.get("id"))
+    w.words(["e.items", "e.source_notes"], filters)
     w.text("e.items", filters, "items_contains")
     w.text("e.source_notes", filters, "notes_contains")
     w.any_of("e.category", filters, "categories")

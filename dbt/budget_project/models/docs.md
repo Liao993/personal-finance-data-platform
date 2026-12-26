@@ -114,6 +114,13 @@ income, spending, saving or Emergency fund; they stay in fund balances.
 not). Only Traveling Spending Stats and Home show it; Historical leaves it out.
 {% enddocs %}
 
+{% docs trip_days %}
+**Trip days** (s.5): estimated, because nobody records them. Expense dates at
+most 7 days apart form one block; the trip is the block that touches the trip's
+month with the most spending days. Earlier expenses are "booked ahead", later
+ones "after the trip". Used only to compare trips: changes no other number.
+{% enddocs %}
+
 {% docs house_sheet_row %}
 **House Sheet row** (s.2, s.5): an expense with `source_notes = 'House_Sheet'`,
 mirrored from the Google Sheet. Only the House Expenses page reads them; never

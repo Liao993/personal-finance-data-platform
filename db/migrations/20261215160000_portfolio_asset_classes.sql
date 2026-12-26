@@ -1,6 +1,5 @@
 -- migrate:up
--- Portfolio target allocation by fund (2026-12-15, thread "Redesign
--- portfolio holdings by fund allocation").
+-- Portfolio target allocation by fund (2026-12-15).
 --
 -- * asset_classes: the owner's investment buckets (Admin list, renamable).
 -- * portfolio_holdings.asset_class: the bucket of each holding (pre-filled

@@ -454,6 +454,15 @@ metrics:
         page: "Historical Stats, Retirement saving card"
         details: [retirement_saved, retirement_one_time, retirement_moved_in]
 
+  - name: retirement_saving_rate
+    label: "Retirement, saved from earning, as % of earning"
+    description: "Retirement saved from earning divided by monthly earning. One-time income and fund moves are not in it."
+    type: ratio
+    type_params: {numerator: retirement_saved, denominator: monthly_earning}
+    config:
+      meta:
+        format: percent
+
   - name: not_split_yet
     label: "Not split yet"
     description: "Total cash not spent and not put into a fund yet."
@@ -568,7 +577,7 @@ metrics:
         group: Funds
         ask: "balance today, how much I have in savings, in a fund or in an account right now"
         page: "Current Saving Status, Total"
-        words: [balance, right now]
+        words: [balance, right now, is in my, have in my]
 
   - name: loans_out_balance
     label: "Money owed to you"

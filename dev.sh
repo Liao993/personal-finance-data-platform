@@ -8,7 +8,8 @@
 #   new-migration  create db/migrations/<timestamp>_<name>.sql
 #   dbt            rebuild the dbt views + fund settings history (snapshot)
 #   dbt-test       run every dbt test (warnings list rows to fix)
-#   get-ai-model   download the local AI models (7 GB, once)
+#   get-ai-model   download the local AI models (6 GB, once)
+#   get-market-data  AI Chat: download public Bank of Canada rates
 #   chat-check     AI Chat: every number equals its page
 #   chat-score     AI Chat: score the test questions (needs get-ai-model)
 #   dbt-docs       dbt docs site with the lineage graph: http://localhost:8081
@@ -180,13 +181,19 @@ case "$CMD" in
         # Its own path: the app's /models mount is read-only.
         $DC run --rm -T --no-deps -v "$SCRIPT_DIR/models:/model-download" \
             -e STATEMENT_AI_MODEL_DIR=/model-download/statement-reader \
-            -e CHAT_AI_MODEL_DIR=/model-download/question-reader -e HF_HUB_OFFLINE=0 \
+            -e CHAT_AI_MODEL_DIR=/model-download/question-reader \
+            -e CHAT_SEARCH_MODEL_DIR=/model-download/explanation-finder -e HF_HUB_OFFLINE=0 \
             app python -m jobs.get_ai_models </dev/null ;;
     dbt-test)
         # Every dbt test on the dev data (the fake seed must pass them all).
         $DC up -d db
         wait_for_db
         $DC run --rm -T dbt dbt test ;;
+    get-market-data)
+        # Public Bank of Canada rates for AI Chat; sends nothing about you.
+        $DC up -d db
+        wait_for_db
+        $DC run --rm -T app python -m jobs.get_market_data </dev/null ;;
     chat-check)
         # Every AI Chat number against the page that shows it (read-only).
         $DC up -d db
@@ -227,7 +234,7 @@ case "$CMD" in
         ;;
     *)
         echo "Usage: ./dev.sh [up|down|restart|reload-sample|logs|psql|reset]"
-        echo "                [dbt|dbt-test|dbt-docs|get-ai-model|chat-check|chat-score]"
+        echo "                [dbt|dbt-test|dbt-docs|get-ai-model|get-market-data|chat-check|chat-score]"
         echo "                [migrate|migrate-status|new-migration NAME]"
         exit 1 ;;
 esac

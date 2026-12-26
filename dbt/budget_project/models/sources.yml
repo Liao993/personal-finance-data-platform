@@ -125,3 +125,5 @@ sources:
         description: Tickers to get buy signals for besides the holdings, plus per-ticker P/E settings.
       - name: etf_prices
         description: Daily prices fetched for the portfolio.
+      - name: bank_of_canada_rates
+        description: Public Bank of Canada rates (policy and prime rate, consumer prices, USD to CAD), downloaded by jobs/get_market_data.py.

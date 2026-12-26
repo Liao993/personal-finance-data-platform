@@ -82,4 +82,3 @@
     - {ask: "How much tax will I owe next year?", metric: none}
     - {ask: "Can you delete my last expense?", metric: none}
     - {ask: "Translate hello to French", metric: none}
-    - {ask: "What is the interest rate at the bank?", metric: none}

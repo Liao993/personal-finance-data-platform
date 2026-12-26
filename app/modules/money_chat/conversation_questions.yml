@@ -1,0 +1,66 @@
+# Conversations with follow-ups, scored by ./dev.sh chat-score: after each question,
+# what the chat must have understood. Same rules as route_questions.yml.
+#   is     "metric | show", "card <id>", "records" or "stocks"
+#   when   the period(s), as the answer shows them
+#   names  names it filters on, or words it searches for (records)
+- talk: Groceries, sixteen questions
+  turns:
+    - {ask: "How much did I spend on groceries in 2025?", is: "category_spending | total", when: "2025", names: Grocery}
+    - {ask: "and in 2024?", is: "category_spending | total", when: "2024", names: Grocery}
+    - {ask: "by month", is: "category_spending | month", when: "2024", names: Grocery}
+    - {ask: "what about gas?", is: "category_spending | month", when: "2024", names: Gas}
+    - {ask: "on average", is: "category_spending | average", when: "2024", names: Gas}
+    - {ask: "compare with 2025", is: "category_spending | average", when: "2024 vs 2025", names: Gas}
+    - {ask: "how is that calculated?", is: "card metric category_spending", when: "2024 vs 2025", names: Gas}
+    - {ask: "show me the records", is: records, when: "2024 to 2025", names: Gas}
+    - {ask: "How much did I spend on gas in 2024?", is: "category_spending | total", when: "2024", names: Gas}
+    - {ask: "how is that calculated?", is: "card metric category_spending", when: "2024", names: Gas}
+    - {ask: "and in 2023?", is: "card metric category_spending", when: "2023", names: Gas}
+    - {ask: "How much did I spend at Sobeys in 2025?", is: records, when: "2025", names: Sobeys}
+    - {ask: "each year", is: records, when: "all years", names: Sobeys}
+    - {ask: "only in 2024", is: records, when: "2024", names: Sobeys}
+    - {ask: "all years", is: records, when: "all years", names: Sobeys}
+    - {ask: "and at Corner Bakery?", is: records, when: "all years", names: Corner Bakery}
+- talk: Income and saving
+  turns:
+    - {ask: "What was my income in 2025?", is: "monthly_earning | total", when: "2025"}
+    - {ask: "where does it come from? by source", is: "monthly_earning | source", when: "2025"}
+    - {ask: "what about my saving rate?", is: "saving_rate | total", when: "2025"}
+    - {ask: "the year before", is: "saving_rate | total", when: "2024"}
+    - {ask: "explain that", is: "card saving_rate", when: "2024"}
+    - {ask: "compare it with 2025", is: "card saving_rate", when: "2024 vs 2025"}
+- talk: Trips and records
+  turns:
+    - {ask: "What did the Ottawa trip cost?", is: "travel_spending | total", when: "all years", names: Ottawa-042024}
+    - {ask: "show me the records", is: records, when: "all years", names: Ottawa-042024}
+    - {ask: "What was my biggest expense in 2025?", is: records, when: "2025"}
+    - {ask: "and in 2024?", is: records, when: "2024"}
+- talk: Stocks
+  turns:
+    - {ask: "Is AAA a buy?", is: stocks}
+    - {ask: "why?", is: "card buy_signals"}
+    - {ask: "What is the P/E of BB.TO?", is: stocks}
+    - {ask: "and its EPS?", is: stocks}
+- talk: How things are calculated
+  turns:
+    - {ask: "how cashflow is calculated in 2025", is: "card cash_flow", when: "2025"}
+    - {ask: "2024", is: "card cash_flow", when: "2024"}
+    - {ask: "How about how retirement savings is calculated in 2026?", is: "card retirement_saving", when: "2026"}
+    - {ask: "and last year?", is: "card retirement_saving", when: "2025"}
+    - {ask: "How much did I spend?", is: "regular_spending | total", when: "all years"}
+- talk: My portfolio
+  turns:
+    - {ask: "What is my portfolio worth?", is: "portfolio value"}
+    - {ask: "by fund", is: "portfolio value"}
+    - {ask: "how much of it is gain?", is: "portfolio gain"}
+    - {ask: "how is that calculated?", is: "card gain"}
+    - {ask: "Am I on target?", is: "portfolio target"}
+    - {ask: "Where should 1000 dollars of new money go?", is: "portfolio new money"}
+    - {ask: "and 2500 dollars?", is: "portfolio new money"}
+    - {ask: "How much did I spend on groceries in 2025?", is: "category_spending | total", when: "2025", names: Grocery}
+- talk: Public rates
+  turns:
+    - {ask: "What is inflation now?", is: inflation}
+    - {ask: "how is that calculated?", is: inflation}
+    - {ask: "What is the interest rate now?", is: "interest rate"}
+    - {ask: "how is that calculated?", is: "interest rate"}

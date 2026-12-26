@@ -350,68 +350,27 @@ def test_stock_zone_and_size_cap():
     assert out.loc["BIG", "dip_step"] == 3
 
 
-def test_strategy_signals_join_targets_and_filter():
-    from utils.portfolio_allocation import add_dip_signals, fund_allocation, strategy_signals
-    holdings = pd.DataFrame({
-        "ticker": ["VFV.TO", "XEQT.TO", "ZAG.TO", "VFV.TO"],
-        "asset_type": ["ETF", "ETF", "ETF", "ETF"],
-        "fund_category": ["Ret", "Ret", "Ret", "Med"],
-        "asset_class": ["US ETF", "Global ETF", "Bond ETF", "US ETF"],
-        "account_name": ["TFSA", "TFSA", "RRSP", "TFSA"],
-        "current_price": [140.0, 30.0, 14.0, 140.0],
-        "high_52w": [170.0, 33.0, 14.2, 170.0],
-        "market_value_cad": [2000.0, 6000.0, 2000.0, 1000.0],
-    })
-    targets = pd.DataFrame({
-        "fund_category": ["Ret", "Ret", "Ret", "Med"],
-        "asset_class": ["US ETF", "Global ETF", "Bond ETF", "US ETF"],
-        "target_pct": [30.0, 50.0, 20.0, 100.0],
-    })
-    signals = add_dip_signals(holdings, STEPS)
-    allocation = fund_allocation(holdings, targets)
-    out = strategy_signals(signals, allocation)
-    # ZAG is Hold -> not listed; VFV in both funds; Ret first (allocation order).
-    assert list(zip(out["fund"], out["ticker"])) == [
-        ("Med", "VFV.TO"), ("Ret", "VFV.TO"), ("Ret", "XEQT.TO")] or \
-        list(zip(out["fund"], out["ticker"])) == [
-        ("Ret", "VFV.TO"), ("Ret", "XEQT.TO"), ("Med", "VFV.TO")]
-    ret_vfv = out[(out["fund"] == "Ret") & (out["ticker"] == "VFV.TO")].iloc[0]
-    assert ret_vfv["gap_pts"] == pytest.approx(-10.0)  # 20% actual vs 30% target
-    assert ret_vfv["to_trade"] == pytest.approx(1000.0)
-    assert ret_vfv["measure"] == "52-week high" and ret_vfv["reference_price"] == 170.0
-    # XEQT: 60% vs 50% target -> over; dropped by under_target_only.
-    under = strategy_signals(signals, allocation, under_target_only=True)
-    assert "XEQT.TO" not in under["ticker"].tolist()
-    only = strategy_signals(signals, allocation, funds=["Ret"], classes=["US ETF"])
-    assert only["ticker"].tolist() == ["VFV.TO"] and only["fund"].tolist() == ["Ret"]
+def test_only_under_target_filter():
+    from utils.portfolio_allocation import filter_and_sort_holdings
+    df = pd.DataFrame({"ticker": ["UNDER", "OVER", "NONE"], "asset_type": ["ETF"] * 3,
+                       "class_gap_pts": [-5.0, 3.0, None]})
+    assert filter_and_sort_holdings(df, under_target_only=True)["ticker"].tolist() == ["UNDER"]
 
 
-def test_top_to_watch_under_target_first_and_shared_filter():
-    from utils.portfolio_allocation import (add_class_gap, add_dip_signals, filter_and_sort_holdings,
-                                            fund_allocation, top_to_watch)
-    holdings = pd.DataFrame({
-        "ticker": ["VFV.TO", "XEQT.TO", "ZAG.TO", "BIG"],
-        "asset_type": ["ETF", "ETF", "ETF", "Stock"],
-        "fund_category": ["Ret", "Ret", "Ret", "Ret"],
-        "asset_class": ["US ETF", "Global ETF", "Bond ETF", "Growth"],
-        "account_name": ["TFSA", "TFSA", "RRSP", "RRSP"],
-        "current_price": [140.0, 29.0, 12.0, 50.0],
-        "high_52w": [170.0, 33.0, 14.2, None],
-        "avg_book_price": [None, None, None, 100.0],
-        "market_value_cad": [2000.0, 6000.0, 1000.0, 1000.0],
-    })
-    targets = pd.DataFrame({"fund_category": ["Ret"] * 3,
-                            "asset_class": ["US ETF", "Global ETF", "Bond ETF"],
-                            "target_pct": [10.0, 50.0, 40.0]})
-    allocation = fund_allocation(holdings, targets)
-    signals = add_class_gap(add_dip_signals(holdings, STEPS, [(10.0, 25.0)], 5.0), allocation)
-    top = top_to_watch(signals, allocation, 3)
-    # ZAG (Bond, under target) first despite a shallower step; BIG over cap left out.
-    assert top["ticker"].tolist()[0] == "ZAG.TO"
-    assert "BIG" not in top["ticker"].tolist()
-    assert len(top) == 3
-    under = filter_and_sort_holdings(signals, under_target_only=True)
-    assert under["ticker"].tolist() == ["ZAG.TO"]
+def test_views_split_owned_and_watch_list():
+    from utils.portfolio_allocation import (ACTION_SORT, HOLDING_SORTS, PERFORMANCE_VIEW,
+                                            PRICES_VIEW, sorts_for_view, view_rows)
+    df = pd.DataFrame({"ticker": ["XEQT.TO", "CASH", "MSFT"],
+                       "asset_type": ["ETF", "Cash", "Stock"],
+                       "current_price": [30.0, 1.0, 390.0], "high_52w": [40.0, None, 400.0],
+                       "is_watch": [False, None, True]})
+    assert view_rows(df, PERFORMANCE_VIEW)["ticker"].tolist() == ["XEQT.TO", "CASH"]
+    assert view_rows(df, PERFORMANCE_VIEW)["from_high_pct"].iloc[0] == pytest.approx(-25.0)
+    assert view_rows(df, PRICES_VIEW)["ticker"].tolist() == ["XEQT.TO", "MSFT"]
+    assert sorts_for_view(PERFORMANCE_VIEW)[0] == "Potential gain / loss"
+    assert sorts_for_view(PRICES_VIEW)[0] == ACTION_SORT
+    # Every sort stays reachable from at least one view.
+    assert set(sorts_for_view(PERFORMANCE_VIEW)) | set(sorts_for_view(PRICES_VIEW)) == set(HOLDING_SORTS)
 
 
 # --- Account cash (chequing): live CASH rows per investment fund -------------

@@ -11,7 +11,6 @@ from modules.money_chat.question import (
     ALL_YEARS,
     Names,
     Period,
-    is_follow_up,
     read_names,
     read_periods,
     read_show,
@@ -55,17 +54,12 @@ def _one_line_each(show: str, periods: tuple[Period, ...]) -> bool:
 
 
 def understand(question: str, metrics: dict[str, Metric], names: Names, pick,
-               today: dt.date, before: Request | None = None) -> Request | None:
+               today: dt.date) -> Request | None:
     """None when the question is not about a number the app has. ``pick``
     chooses one of the allowed choices (MetricPicker.pick)."""
     filters = read_names(question, names)
     periods = tuple(read_periods(question, today))
     show = read_show(question)
-    if before and is_follow_up(question) and (filters or periods or show):
-        known = metrics[before.metric].ask_by
-        if all(dim in known for dim in filters) and (show is None or show in shows(metrics[before.metric])):
-            return replace(before, periods=periods or before.periods,
-                           filters=before.filters | filters, show=show or before.show)
     choice = pick(question, allowed_choices(question, metrics, filters, show))
     if choice.metric == NONE:
         return None

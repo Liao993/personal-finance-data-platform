@@ -3,28 +3,12 @@ import streamlit as st  # type: ignore
 
 from backend.expense_backend import fetch_house_expesne
 from backend.transaction_backend import fetch_all_transaction_data
-from modules.house_expenses.components.charts import (
-    spending_by_category, spending_by_type, year_totals, yearly_bars,
-)
+from modules.house_expenses.components.charts import spending_by_year
 from modules.house_expenses.components.kpi import annual_kpi
 from modules.house_expenses.components.records_table import records_table
 from modules.house_expenses.components.sheet_sync import sheet_sync
 
 st.set_page_config(page_title="House Expenses", page_icon="💰", layout="wide")
-
-
-def charts(rows):
-    rows = rows.assign(year=rows["year"].astype(int))
-    totals = year_totals(rows)
-    st.subheader("Spending by year")
-    st.caption("% = share of that year's spending, Extra Mortgage left out.")
-    col_type, col_category = st.columns(2)
-    with col_type:
-        st.markdown("**By type**")
-        st.plotly_chart(yearly_bars(spending_by_type(rows), totals), width="stretch", key="house_by_type")
-    with col_category:
-        st.markdown("**By category**")
-        st.plotly_chart(yearly_bars(spending_by_category(rows), totals), width="stretch", key="house_by_category")
 
 
 def house_expenses():
@@ -46,7 +30,7 @@ def house_expenses():
 
     _, transactions = fetch_all_transaction_data()
     annual_kpi(rows, transactions)
-    charts(rows)
+    spending_by_year(rows)
     records_table(rows)
 
 

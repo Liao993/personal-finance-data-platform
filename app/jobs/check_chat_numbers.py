@@ -35,8 +35,11 @@ from modules.historical.view_data import (
     select,
 )
 from modules.money_chat.answer import Reader
+from modules.money_chat.knowledge import all_cards
 from modules.money_chat.question import ALL_YEARS, Period, month_period, year_period
 from modules.money_chat.semantic import get_semantic_layer
+from modules.money_chat.short_sql import get_builder
+from modules.money_chat.worked import gaps
 from modules.traveling_stats.middle_layer.trip_summary import trip_kpis, trips_by_year
 from utils import money_rules as rules
 from utils.funds import (
@@ -181,6 +184,35 @@ def periods(facts) -> list[Period]:
             *(month_period(m.year, m.month) for m in months[-12:])]
 
 
+def check_examples(check: Checker, when: list[Period]) -> tuple[int, list[str]]:
+    """Every worked example must add up: (lines checked, the ones that don't)."""
+    checked, wrong = 0, []
+    metrics = check.layer.metrics
+    for card in all_cards(metrics):
+        if not card.sum:
+            continue
+        for period in when if metrics[card.result].has_period else [Period("today")]:
+            found = gaps(card, Reader(check.layer).values(card.metrics, {}, period))
+            checked += len(found)
+            if any(abs(gap) >= CENT / 2 for gap in found):
+                wrong.append(f"{card.title}, {period.label}: the lines do not add up")
+    return checked, wrong
+
+
+def check_short_sql(check: Checker, when: list[Period]) -> tuple[int, list[str]]:
+    """The short query under "How was this worked out?" gives the number itself."""
+    checked, wrong = 0, []
+    for metric in check.layer.metrics.values():
+        for period in when if metric.has_period else [Period("today")]:
+            built = get_builder().build([metric.name], period, sum_of=metric.sum_of)
+            found = read_mart(built.sql.replace("{", "{{").replace("}", "}}"))
+            wanted = Reader(check.layer).values([metric.name], {}, period)[metric.name]
+            checked += 1
+            if found is None or abs(float(found[metric.name][0] or 0) - float(wanted or 0)) >= 0.00005:
+                wrong.append(f"{metric.name}, {period.label}: the short query gives another number")
+    return checked, wrong
+
+
 def main() -> int:
     logging.getLogger("streamlit").setLevel(logging.ERROR)
     facts = fetch_month_facts()
@@ -198,7 +230,15 @@ def main() -> int:
         print("DIFFERENT  " + line)
     print(f"{check.checked - len(check.differences)} of {check.checked} chat numbers equal "
           "the number on their page.")
-    return 1 if check.differences else 0
+    checked, wrong = check_examples(check, periods(facts))
+    for line in wrong:
+        print("DIFFERENT  " + line)
+    print(f"{checked - len(wrong)} of {checked} worked examples add up.")
+    short, wrong_short = check_short_sql(check, periods(facts))
+    for line in wrong_short:
+        print("DIFFERENT  " + line)
+    print(f"{short - len(wrong_short)} of {short} short queries give the same number.")
+    return 1 if check.differences or wrong or wrong_short else 0
 
 
 if __name__ == "__main__":

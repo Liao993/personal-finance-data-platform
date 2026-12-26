@@ -70,6 +70,8 @@ def main(argv=None) -> int:
               f"USD->CAD {'ok' if result['fx_fetched'] else 'not fetched'}; "
               f"EPS for {len(result['eps_fetched'])} stock(s)"
               f"{' (none for: ' + ', '.join(result['eps_failed']) + ')' if result['eps_failed'] else ''}.")
+        from jobs.get_market_data import update_rates
+        print(update_rates())
     data = load_signals()
     rows = report_rows(data["signals"], data["allocation"])
     report = build_report(rows, date.today(), failed)

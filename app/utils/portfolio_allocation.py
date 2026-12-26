@@ -508,7 +508,6 @@ HOLDING_SORTS = {
     "Potential gain / loss": ("gain_cad", "desc"),
     "Gain / loss %": ("gain_pct", "desc"),
     "From 52-wk high (furthest below first)": ("from_high_pct", "asc"),
-    "From avg book (furthest below first)": ("from_book_pct", "asc"),
     "% of fund (stocks)": ("fund_share_pct", "desc"),
     "Market value": ("market_value_cad", "desc"),
     "Book value": ("book_value_cad", "desc"),
@@ -528,6 +527,38 @@ EPS_WEAK = "Don't add (quality)"
 BUY_MORE = "Stock buy zone"
 # All / ETFs / Individual stocks switch on All holdings (2026-12-21).
 KINDS = {"All": None, "ETFs": "ETF", "Individual stocks": "Stock"}
+
+
+# The two sets of columns of All holdings (2026-12-26).
+PERFORMANCE_VIEW = "Performance"
+PRICES_VIEW = "P/E and buy prices"
+ACTION_SORT = "Action (deepest dip first)"
+OWNED_SORTS = ("% of fund (stocks)", "Market value", "Book value")
+
+
+def view_rows(df: pd.DataFrame, view: str) -> pd.DataFrame:
+    """Performance = what you own (cash too, no watch list); P/E and buy
+    prices = ETFs and stocks, held or on the watch list (no cash)."""
+    if df.empty:
+        return df
+    if view == PRICES_VIEW:
+        return df[df["asset_type"] != "Cash"]
+    out = df.copy()
+    if "is_watch" in out:
+        out = out[~out["is_watch"].fillna(False).astype(bool)].copy()
+    if {"current_price", "high_52w"} <= set(out.columns):
+        # Stocks too: add_dip_signals fills this for ETFs only (their buy rule).
+        high = pd.to_numeric(out["high_52w"], errors="coerce")
+        price = pd.to_numeric(out["current_price"], errors="coerce")
+        out["from_high_pct"] = (price / high - 1) * 100
+    return out
+
+
+def sorts_for_view(view: str) -> list[str]:
+    """Sort choices that match a column of the view, default first."""
+    if view == PRICES_VIEW:
+        return [s for s in HOLDING_SORTS if s not in OWNED_SORTS and s != "Type"]
+    return [s for s in HOLDING_SORTS if s != ACTION_SORT]
 
 
 def action_group(row) -> str:
@@ -590,67 +621,6 @@ def filter_and_sort_holdings(df: pd.DataFrame, filters: dict | None = None, acti
     return out
 
 
-def strategy_signals(signals: pd.DataFrame, allocation: pd.DataFrame,
-                     funds: list | None = None, classes: list | None = None,
-                     under_target_only: bool = False) -> pd.DataFrame:
-    """Dip-buy signals joined to the fund's strategy (2026-12-15): one row
-    per fund + ticker that reached a step (or was blocked by the size cap),
-    with that asset class's actual vs target in the fund (gap_pts, to_trade).
-
-    funds / classes: keep only these (empty = all). under_target_only: keep
-    only classes below their target in that fund. Order: fund order of
-    `allocation`, then deepest step first."""
-    cols = ["fund", "ticker", "asset_class", "asset_type", "dip_step", "capped_step",
-            "wait_step", "buy_more", "eps_weak", "quality_note", "pe_now",
-            "normal_pe_used", "buy_below", "dip_action", "depth_pct", "measure", "reference_price",
-            "gap_pts", "to_trade", "target_pct", "actual_pct"]
-    if signals.empty:
-        return pd.DataFrame(columns=cols)
-    waiting = (signals["wait_step"].notna() if "wait_step" in signals
-               else pd.Series(False, index=signals.index))
-    # A step / zone reached: to buy, or blocked (size cap, quality gate).
-    hits = signals[signals["dip_step"].notna() | signals["capped_step"].notna()
-                   | waiting].copy()
-    if hits.empty:
-        return pd.DataFrame(columns=cols)
-    hits["fund"] = hits["fund_category"].fillna(NO_FUND)
-    hits["asset_class"] = hits["asset_class"].fillna(NO_CLASS)
-    stock = hits["asset_type"] == "Stock"
-    def col(name):
-        return hits[name] if name in hits else pd.Series(float("nan"), index=hits.index)
-
-    hits["depth_pct"] = col("pe_vs_normal_pct").where(stock, col("from_high_pct"))
-    hits["measure"] = ["normal P/E" if s else "52-week high" for s in stock]
-    hits["reference_price"] = col("normal_pe_used").where(stock, col("high_52w"))
-    for name, default in (("wait_step", None), ("buy_more", False), ("eps_weak", False),
-                          ("quality_note", ""), ("pe_now", None), ("normal_pe_used", None),
-                          ("buy_below", None), ("pe_vs_normal_pct", None)):
-        if name not in hits:
-            hits[name] = default
-    # Rank: deepest step / zone first.
-    hits["_rank"] = (pd.to_numeric(hits["dip_step"], errors="coerce")
-                     .fillna(pd.to_numeric(hits["capped_step"], errors="coerce"))
-                     .fillna(pd.to_numeric(hits["wait_step"], errors="coerce"))
-                     .fillna(0))
-    hits = (hits.sort_values(["_rank", "depth_pct"], ascending=[False, True])
-                .drop_duplicates(["fund", "ticker"]))
-    plan = (allocation[["fund", "asset_class", "gap_pts", "to_trade", "target_pct", "actual_pct"]]
-            if not allocation.empty else
-            pd.DataFrame(columns=["fund", "asset_class", "gap_pts", "to_trade",
-                                  "target_pct", "actual_pct"]))
-    out = hits.merge(plan, on=["fund", "asset_class"], how="left")
-    if funds:
-        out = out[out["fund"].isin(funds)]
-    if classes:
-        out = out[out["asset_class"].isin(classes)]
-    if under_target_only:
-        out = out[pd.to_numeric(out["gap_pts"], errors="coerce").lt(0)]
-    fund_rank = {f: i for i, f in enumerate(dict.fromkeys(allocation["fund"]))} if not allocation.empty else {}
-    out = out.assign(_f=out["fund"].map(fund_rank).fillna(len(fund_rank)))
-    out = out.sort_values(["_f", "_rank", "depth_pct"], ascending=[True, False, True], kind="stable")
-    return out[cols].reset_index(drop=True)
-
-
 def add_class_gap(holdings: pd.DataFrame, allocation: pd.DataFrame) -> pd.DataFrame:
     """class_gap_pts per holding = its asset class's gap vs target in its fund
     (actual - target, % points; negative = under target)."""
@@ -664,20 +634,3 @@ def add_class_gap(holdings: pd.DataFrame, allocation: pd.DataFrame) -> pd.DataFr
     df["class_gap_pts"] = [gaps.get((f, c), float("nan"))
                            for f, c in zip(key["fund"], key["asset_class"])]
     return df
-
-
-def top_to_watch(signals: pd.DataFrame, allocation: pd.DataFrame, n: int = 3) -> pd.DataFrame:
-    """The n buy signals most worth acting on (2026-12-15): classes under
-    target first, then deepest step (a "Buy more" stock without a dip counts
-    as step 0), then deepest drop. Over-cap stocks and EPS-weak stocks are
-    left out. `signals` = the holdings left after the table's filters."""
-    rows = strategy_signals(signals, allocation)
-    rows = rows[rows["dip_step"].notna() | rows["buy_more"].fillna(False).astype(bool)].copy()
-    if rows.empty:
-        return rows
-    rows["_under"] = pd.to_numeric(rows["gap_pts"], errors="coerce").lt(0)
-    rows["_step"] = pd.to_numeric(rows["dip_step"], errors="coerce").fillna(0)
-    rows = rows.sort_values(["_under", "_step", "depth_pct"],
-                            ascending=[False, False, True], kind="stable", na_position="last")
-    rows = rows.drop(columns="_step")
-    return rows.drop(columns="_under").head(n).reset_index(drop=True)

@@ -23,8 +23,8 @@ services:
       dockerfile: Dockerfile
     volumes:
       # Code is baked into the image (see Dockerfile). Dev mounts it live
-      # in docker-compose.dev.yml; prod runs the built image.
-      - ./service:/service
+      # in docker-compose.dev.yml; prod runs the built image. The Google key
+      # (./service) is mounted in docker-compose.prod.yml only: dev never sees it.
       - ./dbt:/dbt
       # Local AI models (get-ai-model fills it).
       - ./models:/models:ro

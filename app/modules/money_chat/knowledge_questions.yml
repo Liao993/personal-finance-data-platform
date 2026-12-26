@@ -1,0 +1,94 @@
+# The exam for explanations: how someone might ask, and the card that answers it.
+# Used only to score the search (./dev.sh chat-score); it never reads this file.
+# none = the chat must not answer with a card. number = a question about an amount:
+# an explanation instead of the amount would be wrong.
+# set: practice = looked at while tuning; final = scored a few times; fresh = written last and
+# its first score, before any change, was 16 of 25: expect about that for new wordings. The
+# right card was among the first three for 18 of 20, so the page offers those as buttons.
+- set: practice
+  questions:
+    - {ask: "could you tell me how TFSA amount is recorded", card: tfsa_recorded}
+    - {ask: "how cashflow is calculated in 2025", card: cash_flow}
+    - {ask: "how retirement savings is calculated in 2026", card: retirement_saving}
+    - {ask: "how do you work out my monthly saving", card: monthly_saving}
+    - {ask: "why is travel not in my spending", card: travel}
+    - {ask: "what does P/E mean", card: pe_ratio}
+    - {ask: "explain rebalancing to me", card: rebalancing}
+    - {ask: "how can I delete an expense", card: edit_record}
+    - {ask: "where do I upload my credit card pdf", card: upload_statement}
+    - {ask: "how do I add a new fund", card: add_lists}
+    - {ask: "what is the difference between TFSA and RRSP", card: tfsa_vs_rrsp}
+    - {ask: "how do I record money my friend owes me", card: lending}
+    - {ask: "how does the app decide a stock is a buy", card: buy_signals}
+    - {ask: "how to restore my database", card: backup}
+    - {ask: "What is the capital of France?", card: none}
+    - {ask: "How do I bake bread?", card: none}
+    - {ask: "What does the fox say?", card: none}
+    - {ask: "What is my saving rate by year?", card: number}
+    - {ask: "What is the balance of my emergency fund?", card: number}
+    - {ask: "How much did I spend in 2025?", card: number}
+- set: final
+  questions:
+    - {ask: "explain how the cash flow adds up for last year", card: cash_flow}
+    - {ask: "how do you get to my retirement number", card: retirement_saving}
+    - {ask: "how is my TFSA room figured out here", card: tfsa_recorded}
+    - {ask: "where can I raise the TFSA limit for a year", card: tfsa_limit}
+    - {ask: "what do you count as regular spending", card: regular_spending}
+    - {ask: "how is housing cost worked out in 2025", card: housing}
+    - {ask: "what happens if a month costs more than my pay", card: short_month}
+    - {ask: "how do I enter a refund from a store", card: refund}
+    - {ask: "I paid dinner for my friends, how do I record it", card: prepaid}
+    - {ask: "how do I put in a damage deposit from my tenant", card: not_my_money}
+    - {ask: "how do I move cash from one fund to another", card: fund_transfer}
+    - {ask: "how should I record credit card points", card: points}
+    - {ask: "how do I get the latest stock prices", card: fetch_prices}
+    - {ask: "I sold some shares, how do I enter that", card: edit_holdings}
+    - {ask: "how can I set the target percentages for my retirement fund", card: set_targets}
+    - {ask: "how do I refresh the house costs", card: house_sync}
+    - {ask: "what should I do every month in this app", card: monthly_routine}
+    - {ask: "do you send my numbers to anyone", card: chat_privacy}
+    - {ask: "what does earnings per share mean", card: eps}
+    - {ask: "why should I spread my investments", card: asset_allocation}
+    - {ask: "what is an exchange traded fund", card: etf}
+    - {ask: "is it better to invest a lump sum or a little every month", card: dca}
+    - {ask: "can I recontribute to my TFSA after taking money out", card: tfsa_withdraw}
+    - {ask: "why does my portfolio not match current saving", card: portfolio_vs_saving}
+    - {ask: "how is the unrealized gain on my holdings worked out", card: gain}
+    - {ask: "how many months of costs should be in an emergency fund", card: emergency_size}
+    - {ask: "what does inflation mean for my savings", card: inflation}
+    - {ask: "how do I set the percentage each fund gets", card: split_percent}
+    - {ask: "What does photosynthesis mean?", card: none}
+    - {ask: "How do I fix a flat tire?", card: none}
+    - {ask: "Explain the rules of hockey", card: none}
+    - {ask: "Why is the sky blue?", card: none}
+    - {ask: "What is my average monthly income in 2025?", card: number}
+    - {ask: "What is my total saving this year?", card: number}
+    - {ask: "What did the Ottawa trip cost?", card: number}
+    - {ask: "Show my housing cost per year", card: number}
+- set: fresh
+  questions:
+    - {ask: "how do you calculate what I spent on housing", card: housing}
+    - {ask: "walk me through how my savings balance is worked out", card: fund_balance}
+    - {ask: "is a tax refund counted as income", card: earning}
+    - {ask: "why did my emergency fund go down by itself", card: short_month}
+    - {ask: "how can I enter money I won or a bonus", card: one_time_income}
+    - {ask: "what is the difference between a fund transfer and an account transfer", card: account_transfer}
+    - {ask: "how do I put a new shop in the list", card: add_lists}
+    - {ask: "where can I correct a wrong amount", card: edit_record}
+    - {ask: "how to import my visa statement", card: upload_statement}
+    - {ask: "how do I back everything up", card: backup}
+    - {ask: "when should I sell to get back to my target mix", card: rebalancing}
+    - {ask: "why is a low price to earnings ratio interesting", card: pe_ratio}
+    - {ask: "should money I need in two years be in stocks", card: time_horizon}
+    - {ask: "should I use my RRSP or TFSA", card: tfsa_vs_rrsp}
+    - {ask: "how is the value of my portfolio worked out", card: market_value}
+    - {ask: "are my dividends in the gain", card: dividend}
+    - {ask: "how do I add shares I just bought", card: edit_holdings}
+    - {ask: "how do I record cash back from my card", card: points}
+    - {ask: "why do groceries for a friend not count as my spending", card: prepaid}
+    - {ask: "how does the 52 week high rule work", card: buy_signals}
+    - {ask: "how do I make lasagna", card: none}
+    - {ask: "what does the president do", card: none}
+    - {ask: "why do cats purr", card: none}
+    - {ask: "how much did housing cost me in 2024", card: number}
+    - {ask: "what is my average spending each month", card: number}

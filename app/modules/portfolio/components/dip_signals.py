@@ -1,5 +1,7 @@
-"""Buy signals: dashboard lines, rule card, steps / zones editors and the
+"""Buy signals: Today's report, rule card, steps / zones editors and the
 watch list (Investment Strategy)."""
+from html import escape
+
 import pandas as pd  # type: ignore
 import psycopg2  # type: ignore
 import streamlit as st  # type: ignore
@@ -9,9 +11,9 @@ from backend.portfolio_backend import (EPS_SETTINGS, STOCK_CAP, WATCH_COLUMNS,
                                        fetch_portfolio_setting, fetch_watchlist,
                                        write_dip_steps, write_portfolio_setting,
                                        write_watchlist)
-from modules.portfolio.components.holdings_table import step_color
 from modules.settings.list_editor import run_in_transaction
-from utils.portfolio_allocation import strategy_signals, top_to_watch, zone_name
+from utils.daily_report import GROUPS, HEADERS, report_rows
+from utils.portfolio_allocation import zone_name
 
 HOW_IT_WORKS = (
     "**One rule card** (MONEY_RULES.md s.5). Figures come from Yahoo Finance with "
@@ -34,134 +36,82 @@ HOW_IT_WORKS = (
     "stock: normal P/E × (1 − %) × EPS)."
 )
 
-def _line(color: str, html: str) -> str:
-    return (f"<div style='background:{color};padding:6px 10px;border-radius:6px;"
-            f"margin:4px 0'>{html}</div>")
+REPORT_CELL = ("padding:8px 10px;border-bottom:1px solid rgba(128,128,128,0.35);"
+               "border-left:0;border-right:0;border-top:0;text-align:left;vertical-align:top")
 
 
-def _plan_text(row) -> str:
-    """That asset class vs the fund's strategy."""
-    gap = row.gap_pts
-    if pd.isna(gap) or pd.isna(row.target_pct) or row.target_pct == 0:
-        return f"{row.asset_class} has no target % in this fund (🎯 Investment Strategy)"
-    if gap < 0:
-        return (f"✅ {row.asset_class} is <b>{abs(gap):.1f} pts under</b> target "
-                f"(buy ~${row.to_trade:,.0f} to reach {row.target_pct:g}%)")
-    if gap > 0:
-        return f"⚠️ {row.asset_class} is already {gap:.1f} pts over target ({row.target_pct:g}%)"
-    return f"{row.asset_class} is on target ({row.target_pct:g}%)"
+def _report_title(rows: pd.DataFrame) -> str:
+    """The answer in one line: "3 worth buying (VFV.TO, MSFT) · 1 close to a buy price"."""
+    buys = rows[rows["group"] == "buy"]
+    tickers = ", ".join(dict.fromkeys(buys["ticker"]))
+    parts = [f"{len(buys)} worth buying ({tickers})" if len(buys) else "nothing worth buying"]
+    for group, label in (("near", "close to a buy price"), ("skip", "cheap but don't add")):
+        count = int((rows["group"] == group).sum())
+        if count:
+            parts.append(f"{count} {label}")
+    return "📬 Today's report: " + " · ".join(parts)
 
 
-def _count_text(rows: pd.DataFrame) -> str:
-    buys = int(rows["dip_step"].notna().sum())
-    stocks = int(rows["buy_more"].fillna(False).astype(bool).sum())
-    blocked = int(rows["capped_step"].notna().sum())
-    weak = int(rows["wait_step"].notna().sum())
-    text = f"{buys} worth buying ({buys - stocks} ETF, {stocks} stock)"
-    if weak:
-        text += f" · {weak} cheap but failing the quality gate"
-    return text + (f" · {blocked} blocked by the size cap" if blocked else "")
-
-
-def dip_summary_line(signals: pd.DataFrame, allocation: pd.DataFrame) -> None:
-    """One line under the KPI cards; details in All holdings > Top 3 to watch."""
-    if signals.empty:
-        return
-    every = strategy_signals(signals, allocation)
-    if every.empty:
-        return
-    under = strategy_signals(signals, allocation, under_target_only=True)
-    st.markdown(f"📉 **Buy signals** (holdings + watch list): {_count_text(every)} "
-                f"({len(under)} in classes under target). See **Top 3 to watch** in All holdings.")
+def _report_table(rows: pd.DataFrame) -> str:
+    """One group as a plain table in the app's own colours (dark or light)."""
+    head = "".join(f"<th style='{REPORT_CELL};white-space:nowrap'>{h}</th>" for h in HEADERS)
+    body = []
+    for row in rows.itertuples():
+        kind = "stock" if row.asset_type == "Stock" else "ETF"
+        cells = [f"<b>{escape(row.ticker)}</b><br><span style='opacity:0.75'>{kind} · "
+                 f"{escape(str(row.fund))}</span>",
+                 escape(row.signal), escape(row.buy_pct), escape(row.price),
+                 f"<b>{escape(row.buy_below)}</b>", escape(row.next_level), escape(row.why)]
+        cells[1] = f"<span style='white-space:nowrap'>{cells[1]}</span>"
+        body.append("<tr>" + "".join(f"<td style='{REPORT_CELL}'>{c}</td>" for c in cells)
+                    + "</tr>")
+    return ("<table style='width:100%;border-collapse:collapse'>"
+            f"<tr>{head}</tr>{''.join(body)}</table>")
 
 
 def daily_report_box(signals: pd.DataFrame, allocation: pd.DataFrame) -> None:
-    """The daily e-mail's text, built from the signals on screen (closed
-    expander under the KPI cards)."""
-    from datetime import date
-
-    from utils.daily_report import build_report, report_rows
-    report = build_report(report_rows(signals, allocation), date.today())
-    title = ("📬 Today's report (same as the daily e-mail)" if report
-             else "📬 Today's report: no buy signal (no e-mail today)")
-    with st.expander(title, expanded=False):
-        if report is None:
-            st.markdown("No ETF at a dip step and no stock in a P/E buy zone. "
-                        "The daily e-mail is only sent on days with a buy signal.")
-            return
-        st.markdown(f"**{report['subject']}**")
-        st.markdown(report["html"], unsafe_allow_html=True)
-        st.caption("Sent Mon-Fri after `./prod.sh schedule-prices daily` and "
-                   "`./prod.sh report-email setup` (see RUNBOOK.md). Only market prices: no "
-                   "holding values, units, prices you paid or account names.")
-
-
-def top_watch_box(filtered: pd.DataFrame, allocation: pd.DataFrame) -> None:
-    """Top 3 buy signals among the holdings the filters left (pick a Fund to
-    focus): under-target classes first, then deepest step."""
-    top = top_to_watch(filtered, allocation, 3)
-    funds = list(dict.fromkeys(filtered["fund_category"].fillna("(No fund)")))
-    scope = funds[0] if len(funds) == 1 else "all funds shown"
-    with st.container(border=True):
-        st.markdown(f"**👀 Top 3 to watch** ({scope})")
-        if top.empty:
-            st.markdown("No buy step reached here. Hold.")
-            return
-        lines = []
-        for row in top.itertuples():
-            below = (f" · set your order below <b>${row.buy_below:,.2f}</b>"
-                     if pd.notna(row.buy_below) else "")
-            lines.append(_line(
-                step_color(row.dip_step),
-                f"<b>{row.ticker}</b> · {row.fund} · {row.asset_class} · "
-                f"{_position(row)}→ <b>{row.dip_action}</b>{below}"
-                f"<br><span style='font-size:0.92em'>{_plan_text(row)}</span>"))
-        st.markdown("".join(lines), unsafe_allow_html=True)
-        st.markdown("Under-target classes first, then the deepest step. Over-cap stocks and "
-                    "stocks failing the quality gate are left out. Buy % = share of your "
-                    "dip reserve.")
-
-
-def _position(row) -> str:
-    """"9.10% below its 52-week high ($33.00) " or "P/E 16.2 vs normal 21.0 "."""
-    if row.asset_type == "Stock":
-        if pd.isna(row.pe_now) or pd.isna(row.normal_pe_used):
-            return ""
-        return f"P/E {row.pe_now:.1f} vs normal {row.normal_pe_used:.1f} "
-    if pd.isna(row.depth_pct):
-        return ""
-    ref = f" (${row.reference_price:,.2f})" if pd.notna(row.reference_price) else ""
-    return f"{abs(row.depth_pct):.2f}% below its 52-week high{ref} "
+    """What to buy today: the only place on the Dashboard with buy signals
+    (2026-12-26). Same rows as the daily e-mail; the closed title already
+    says how many and which."""
+    rows = report_rows(signals, allocation)
+    with st.expander(_report_title(rows), expanded=False):
+        if rows.empty:
+            st.markdown("No ETF at a dip step and no stock in or near a P/E buy zone.")
+        else:
+            st.markdown("**Buy %** = share of your dip reserve. **Buy below** = the price to set "
+                        "your order at. **Next level** = the deeper step. Asset classes under "
+                        "target come first.")
+        for group, title in GROUPS:
+            part = rows[rows["group"] == group]
+            if not part.empty:
+                st.markdown(f"**{title}**")
+                st.markdown(_report_table(part), unsafe_allow_html=True)
+        st.caption("Same lists as the daily e-mail, which is sent only on days with something "
+                   "worth buying (setup: RUNBOOK.md).")
 
 
 def action_legend(steps: list, stock_steps: list, stock_cap) -> None:
-    """Collapsed legend under All holdings: what each Action step means."""
-    with st.expander("ℹ️ What the Action steps mean", expanded=False):
-        def ladder(rows, measure):
-            return "".join(
-                _line(step_color(n), f"<b>Step {n}</b>: {d:g}%+ below {measure} → "
-                      f"buy {b:g}% of dip reserve")
-                for n, (d, b) in enumerate(sorted(rows), start=1))
+    """Collapsed legend of the P/E and buy prices columns: what each Action means."""
+    with st.expander("ℹ️ What the actions mean", expanded=False):
         left, right = st.columns(2)
         with left:
             st.markdown("**ETFs** (vs 52-week high)")
-            st.markdown(ladder(steps, "the 52-week high") or "No steps set.",
-                        unsafe_allow_html=True)
+            st.markdown("\n".join(
+                f"- **Step {n}**: {d:g}%+ below the 52-week high → buy {b:g}% of dip reserve"
+                for n, (d, b) in enumerate(sorted(steps), start=1)) or "No steps set.")
         with right:
             st.markdown("**Individual stocks** (P/E vs normal P/E, after the quality gate)")
-            st.markdown("".join(
-                _line(step_color(n), f"<b>{zone_name(n, len(stock_steps))}</b>: P/E {d:g}%+ "
-                      f"below normal → buy {b:g}% of dip reserve")
-                for n, (d, b) in enumerate(sorted(stock_steps), start=1)) or "No zones set.",
-                unsafe_allow_html=True)
+            st.markdown("\n".join(
+                f"- **{zone_name(n, len(stock_steps))}**: P/E {d:g}%+ below normal → "
+                f"buy {b:g}% of dip reserve"
+                for n, (d, b) in enumerate(sorted(stock_steps), start=1)) or "No zones set.")
             if stock_cap:
-                st.markdown(_line("rgba(52, 152, 219, 0.35)",
-                                  f"<b>Over cap</b>: stock above {stock_cap:g}% of its "
-                                  "fund → don't add"), unsafe_allow_html=True)
+                st.markdown(f"- **Over cap**: stock above {stock_cap:g}% of its fund → "
+                            "don't add")
         st.markdown("- **Wait** = P/E a little above normal · **Avoid adding** = well above.\n"
-                    "- **Don't add** (grey) = fails the quality gate · **Check by hand** = "
+                    "- **Don't add** = fails the quality gate · **Check by hand** = "
                     "P/E not reliable for this stock.\n"
-                    "- **Hold** = no ETF step reached.\n- **—** = no signal (cash, or no "
+                    "- **Hold** = no ETF step reached.\n- **—** = no signal (no "
                     "price / EPS / normal P/E yet).\n- Change the steps and zones in "
                     "🎯 Investment Strategy.")
 

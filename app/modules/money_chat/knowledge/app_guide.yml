@@ -1,0 +1,137 @@
+# How to use the app, for AI Chat. Keys are explained in money_rules.yml.
+- id: record_expense
+  title: How to add an expense
+  ask: ["How do I add an expense?", "Where do I enter what I bought?"]
+  answer: |
+    One expense: **Manual Expense**, fill in the form, Review, then Confirm. A whole statement:
+    **Upload Expense**. If a fund pays for it (a car repair, a trip), open *Fund Withdrawal
+    Section* and pick the fund.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/2_Manual_Expense_Input.py
+- id: upload_statement
+  title: How to upload a card statement
+  ask: ["How do I upload a bank statement?", "How do I import a PDF?"]
+  answer: |
+    Open **Upload Expense**, choose the PDF and press *Read statements*. The app checks the lines
+    against the printed total. Correct the table, then save it. A line that is already in the
+    database is not saved twice.
+  source: Upload Expense page
+  page: pages/3_Upload_Expense.py
+- id: record_income
+  title: How to add income
+  ask: ["How do I add my salary?", "Where do I enter income?"]
+  answer: |
+    Open **Earning Input**, fill in the form, Review, then Confirm. Leave *exclude from monthly
+    calculation* unticked for pay. Tick it for one-time money that goes straight into a fund.
+  source: MONEY_RULES.md, How each money move is recorded
+  page: pages/1_Earning_Input.py
+- id: edit_record
+  title: How to change or delete a record
+  ask: ["How do I edit an expense?", "How do I delete a record?", "How do I fix a wrong transaction?", "How do I correct a mistake in a record?"]
+  answer: |
+    Open **Admin**, then Income, Transactions or Expenses. Filter, click the row, change it, press
+    *Preview changes* and confirm. A withdrawal that belongs to an expense can't be changed by
+    itself: change the expense and it follows.
+  source: Admin page
+  page: pages/13_Admin.py
+- id: find_record
+  title: How to find one record
+  ask: ["How do I search for an expense?", "Where can I look up a transaction?"]
+  answer: |
+    Ask here, for example *"find my expenses at the pharmacy in 2025"* or *"expense 120"*. You get
+    each record with its ID. Or open **Admin**, pick a tab and use the filters.
+  source: Admin page
+  page: pages/13_Admin.py
+- id: monthly_routine
+  title: What to do every month
+  ask: ["What is the monthly routine?", "What should I do at the end of the month?", "What are the steps each month?"]
+  answer: |
+    1. **Earning Input:** add the month's income.
+    2. **Upload Expense** or **Manual Expense:** add the spending; mark what a fund pays for.
+    3. **Expense Source Checklist:** tick each card once its statement is in.
+    4. **Monthly Saving:** split the saving into funds.
+    5. **Transactions:** make the bank moves, then record them as account transfers.
+    6. **Current Saving:** check the balances.
+  source: Home page, Monthly routine
+  page: Home.py
+- id: checklist
+  title: What the Expense Source Checklist is for
+  ask: ["What is the expense checklist?", "How do I know I entered all my cards?"]
+  answer: |
+    It lists each card and month. Tick a card once every line of that month's statement is in the
+    app, so no statement is forgotten.
+  source: Expense Source Checklist page
+  page: pages/4_Expense_Source_Checklist.py
+- id: add_lists
+  title: How to add a category, fund, account or store
+  ask: ["How do I add a new category?", "How do I create a fund?", "How do I rename an account?", "Where do I change the lists?"]
+  answer: |
+    Open **Admin > Categories & accounts** and pick the list. You can add, rename, hide or delete.
+    A rename also changes all old records. A new fund also needs a type, a % and an Adjust order.
+  source: Admin page, Categories & accounts
+  page: pages/13_Admin.py
+- id: fetch_prices
+  title: How to update prices
+  ask: ["How do I refresh stock prices?", "Why are my prices old?", "How do I fetch live prices?"]
+  answer: |
+    Open **Investment Portfolio** and press *Fetch Live Prices*. It gets today's prices, 52-week
+    highs, EPS and the USD to CAD rate. `./prod.sh schedule-prices daily` does it on weekdays.
+  source: Investment Portfolio page
+  page: pages/12_Investment_Portfolio.py
+- id: edit_holdings
+  title: How to add or sell a holding
+  ask: ["How do I add a stock I bought?", "How do I record selling shares?", "How do I add a GIC?"]
+  answer: |
+    Open **Investment Portfolio > Manage Holdings** and edit the table, then save.
+    - **Bought:** add the ticker, units, account, fund, asset class and average book price.
+    - **Sold some:** lower the units. **Sold all:** delete the row.
+    - **GIC or cash:** type *Cash*, units = the amount.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: set_targets
+  title: How to set an investment target
+  ask: ["How do I set my target allocation?", "Where do I change my investment strategy?", "How do I add a stock to the watch list?"]
+  answer: |
+    Open **Investment Portfolio > Investment Strategy**. Pick a fund and type its % per asset class;
+    they must add up to 100. The buy rules and the watch list are on the same page.
+  source: MONEY_RULES.md, Investment Portfolio
+  page: pages/12_Investment_Portfolio.py
+- id: house_sync
+  title: How to update house costs
+  ask: ["How do I update house expenses?", "How do I sync the Google Sheet?"]
+  answer: |
+    Type house costs in the Google Sheet, then press *Fetch House Information* on **House
+    Expenses**. New rows are added, edits are applied and rows you deleted are removed. The sheet
+    is the only place for house costs.
+  source: MONEY_RULES.md, House Expenses
+  page: pages/10_House_Expenses.py
+- id: backup
+  title: How to back up and restore
+  ask: ["How do I back up my data?", "How do I restore a backup?"]
+  answer: |
+    In Terminal, in the project folder: `./prod.sh dump` makes a backup, `./prod.sh backups` lists
+    them and `./prod.sh restore` puts the latest one back after a safety copy. `./prod.sh deploy`
+    always backs up first.
+  source: RUNBOOK.md
+- id: chat_privacy
+  title: Is the chat private
+  ask: ["Is my data sent to the internet?", "Is this chat private?", "Which AI model do you use?"]
+  answer: |
+    Yes. The AI models are files on this computer and run without the internet. They only work out
+    what you mean. The amounts come from your database and the explanations are fixed texts, so the
+    AI cannot make up a number.
+  source: README.md
+- id: estimate
+  title: How the estimate for next year is made
+  ask: ["How is the estimate for next year calculated?", "How reliable is the forecast?", "Which method does the forecast use?"]
+  answer: |
+    Only your own past is used, and only **full months** (before this month, with both earning and
+    spending). Two simple rules are tried:
+    1. next year = the last 12 full months again
+    2. the same, plus half of the change from the year before (this needs three years of months)
+
+    Each rule is tried on earlier months where the real result is known. The one that was least
+    wrong is used, and the answer shows how far it was off on average.
+
+    **Read it as a starting point.** It does not know about a new job, a move or a big trip.
+  source: This app's own rule, in MONEY_RULES.md

@@ -1,0 +1,67 @@
+# The exam for questions that ask for single records, stocks or the portfolio (./dev.sh chat-score).
+# answer: records, stocks, portfolio + its topic, or "metric | show" or number when it must stay a number.
+# Never write a real name or amount here: this file is on GitHub.
+- set: practice
+  questions:
+    - {ask: "give me the id for spending in restaurant A", answer: records}
+    - {ask: "find my expenses at the pharmacy in 2025", answer: records}
+    - {ask: "expense 120", answer: records}
+    - {ask: "give me the expense id 120 or expense id 121", answer: records}
+    - {ask: "what is expense id 120?", answer: records}
+    - {ask: "id 120", answer: records}
+    - {ask: "when did I last pay the dentist?", answer: records}
+    - {ask: "What was my biggest expense in 2025?", answer: records}
+    - {ask: "How much did I spend at Corner Bakery?", answer: records}
+    - {ask: "the $45.20 expense in March 2025", answer: records}
+    - {ask: "How much do I spend at restaurants?", answer: "category_spending | total"}
+    - {ask: "What is the EPS of AAA?", answer: stocks}
+    - {ask: "Which stocks should I buy?", answer: stocks}
+    - {ask: "What is my portfolio worth?", answer: portfolio value}
+    - {ask: "How much have I gained on my investments?", answer: portfolio gain}
+    - {ask: "Am I on target?", answer: portfolio target}
+    - {ask: "Where should 1000 dollars of new money go?", answer: portfolio new money}
+    - {ask: "What are my biggest holdings?", answer: portfolio biggest}
+    - {ask: "What will next year look like?", answer: estimate overview}
+    - {ask: "How much will I spend on groceries next year?", answer: estimate category_spending}
+    - {ask: "What went up most?", answer: what changed}
+    - {ask: "What is the interest rate at the bank?", answer: interest rate}
+    - {ask: "How high is inflation now?", answer: inflation}
+- set: final
+  questions:
+    - {ask: "what is the record number of my laptop purchase", answer: records}
+    - {ask: "look up the hotel booking in July 2024", answer: records}
+    - {ask: "show the transaction id of the damage deposit", answer: records}
+    - {ask: "which expenses were over $500 last year", answer: records}
+    - {ask: "last time I bought sports equipment", answer: records}
+    - {ask: "What did I pay at Green Grocer in 2024?", answer: records}
+    - {ask: "five most recent transactions", answer: records}
+    - {ask: "find the salary record of March 2025", answer: records}
+    - {ask: "How much did I spend in total last month?", answer: "regular_spending | total"}
+    - {ask: "Is Beta Bank a good buy right now?", answer: stocks}
+    - {ask: "Why is AAA not a buy?", answer: stocks}
+    - {ask: "total market value of everything I hold", answer: portfolio value}
+    - {ask: "What are my RRSP investments worth?", answer: portfolio value}
+    - {ask: "which of my stocks lost the most", answer: portfolio gain}
+    - {ask: "are my investments up or down?", answer: portfolio gain}
+    - {ask: "Do I need to rebalance my retirement fund?", answer: portfolio target}
+    - {ask: "how far is my asset mix from the plan", answer: portfolio target}
+    - {ask: "I have $2,500 to invest, how do I split it?", answer: portfolio new money}
+    - {ask: "I want to put 3k in my retirement fund, which asset class should get it", answer: portfolio new money}
+    - {ask: "top 5 positions", answer: portfolio biggest}
+    - {ask: "How much did I put into my retirement fund in 2025?", answer: number}
+    - {ask: "what is rebalancing", answer: card rebalancing}
+    - {ask: "How much is in my emergency fund?", answer: "savings_balance | total"}
+    - {ask: "forecast my finances for 2027", answer: estimate overview}
+    - {ask: "what do you expect my income to be in 2027", answer: estimate monthly_earning}
+    - {ask: "how much will I probably put away for retirement next year", answer: estimate retirement_saving}
+    - {ask: "predict gas costs for the coming year", answer: estimate category_spending}
+    - {ask: "where could I cut back?", answer: what changed}
+    - {ask: "any suggestions to save more next year?", answer: what changed}
+    - {ask: "How much tax will I pay next year?", answer: none}
+    - {ask: "will the stock market go up next year", answer: none}
+    - {ask: "how reliable is that forecast", answer: card estimate}
+    - {ask: "bank of canada rate today", answer: interest rate}
+    - {ask: "what's the prime rate", answer: interest rate}
+    - {ask: "current inflation in canada", answer: inflation}
+    - {ask: "how much is one US dollar in canadian", answer: exchange rate}
+    - {ask: "what does inflation do to my savings", answer: card inflation}

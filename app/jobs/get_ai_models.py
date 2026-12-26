@@ -13,9 +13,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-FILES = ["config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
-         "LICENSE", "*.safetensors.index.json"]
-
 
 @dataclass(frozen=True)
 class Model:
@@ -30,19 +27,26 @@ class Model:
 MODELS = (
     Model("Upload Expense (unclear statement lines)",
           Path(os.environ.get("STATEMENT_AI_MODEL_DIR", "/models/statement-reader")),
-          "Qwen/Qwen2.5-1.5B-Instruct",  # Apache-2.0
-          "989aa7980e4cf806f80c7fef2b1adb7bc71aa306", "3 GB",
-          {"model.safetensors":
-           "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee"}),
-    # Picked by its score on modules/money_chat/test_questions.yml.
+          "Qwen/Qwen2.5-1.5B-Instruct-GGUF",  # Apache-2.0
+          "91cad51170dc346986eccefdc2dd33a9da36ead9", "2 GB",
+          {"qwen2.5-1.5b-instruct-q8_0.gguf":
+           "d7efb072e7724d25048a4fda0a3e10b04bdef5d06b1403a1c93bd9f1240a63c8"}),
+    # Picked by its score on modules/money_chat/test_questions.yml. Full 16-bit
+    # weights: the smaller 8-bit file is quicker to load but answers worse.
     Model("AI Chat (which number a question is about)",
           Path(os.environ.get("CHAT_AI_MODEL_DIR", "/models/question-reader")),
-          "Qwen/Qwen3-1.7B",  # Apache-2.0
-          "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", "4 GB",
-          {"model-00001-of-00002.safetensors":
-           "169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5",
-           "model-00002-of-00002.safetensors":
-           "912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9"}),
+          "ggml-org/Qwen3-1.7B-GGUF",  # Apache-2.0
+          "daeb8e2d528a760970442092f6bf1e55c3b659eb", "4 GB",
+          {"Qwen3-1.7B-f16.gguf":
+           "f116fb8bb3237b7ee6acb2ea5058f4459ec6eb83f9bdbc890035935d45086a72"}),
+    # As good as a model ten times its size on modules/money_chat/knowledge_questions.yml,
+    # and nine times faster.
+    Model("AI Chat (which explanation fits a question)",
+          Path(os.environ.get("CHAT_SEARCH_MODEL_DIR", "/models/explanation-finder")),
+          "CompendiumLabs/bge-small-en-v1.5-gguf",  # MIT
+          "d32f8c040ea3b516330eeb75b72bcc2d3a780ab7", "0.1 GB",
+          {"bge-small-en-v1.5-f16.gguf":
+           "f0b2fef971e8366438bfd2d9aefea1b0115919389448806d290237f638bae999"}),
 )
 
 
@@ -67,7 +71,7 @@ def install(model: Model) -> bool:
 
     print(f"  downloading (about {model.size})...")
     snapshot_download(model.repo, revision=model.revision, local_dir=model.folder,
-                      allow_patterns=[*FILES, *model.weights])
+                      allow_patterns=[*model.weights])
     bad = damaged(model)
     for path in bad:
         path.unlink(missing_ok=True)

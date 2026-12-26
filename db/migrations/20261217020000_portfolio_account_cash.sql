@@ -1,6 +1,5 @@
 -- migrate:up
--- Account cash on Investment Portfolio (2026-12-17, thread "Show chequing
--- cash per fund on Portfolio").
+-- Account cash on Investment Portfolio (2026-12-17).
 --
 -- The Portfolio page shows each fund's balance in some bank accounts (e.g.
 -- chequing) as a read-only CASH row, worked out live from Current Saving.

@@ -9,18 +9,19 @@ import pandas as pd
 import pytest
 import yaml
 from modules.money_chat import answer as chat_answer
+from modules.money_chat.conversation import follow_up
 from modules.money_chat.local_model import (
     AVERAGE,
     NONE,
     TOTAL,
     Choice,
+    MetricPicker,
     load_examples,
     shows,
 )
 from modules.money_chat.question import (
     ALL_YEARS,
     Names,
-    is_follow_up,
     read_names,
     read_periods,
     read_show,
@@ -110,14 +111,11 @@ def test_model_only_gets_choices_that_know_the_name():
 
 
 def test_follow_up_keeps_the_number_without_the_model():
-    def no_model(*_):
-        raise AssertionError("a follow-up needs no model")
-
     before = Request("category_spending", TOTAL, (year_period(2025),), {"category": ("Grocery",)})
-    after = understand("and in 2024?", METRICS, NAMES, no_model, TODAY, before)
+    after = follow_up("and in 2024?", before, NAMES, METRICS, [], TODAY)
     assert after == Request("category_spending", TOTAL, (year_period(2024),),
                             {"category": ("Grocery",)})
-    assert not is_follow_up("How much did I spend?")
+    assert follow_up("How much did I earn?", before, NAMES, METRICS, [], TODAY) is None
 
 
 def test_question_the_app_cannot_answer():
@@ -202,10 +200,48 @@ def test_average_only_for_money_with_a_period():
     assert AVERAGE not in shows(make_metric("rate", format="percent"))
 
 
+class FakeModel:
+    """One token per letter; it prefers the letters of `answer`."""
+
+    def __init__(self, answer=""):
+        self.answer, self.said, self.prompts, self.closed = answer, "", 0, False
+
+    def close(self):
+        self.closed = True
+
+    def tokens(self, text, marks=True):
+        return [ord(letter) for letter in text]
+
+    def read_prompt(self, tokens, file):
+        self.prompts += 1
+        self.length = len(tokens)
+
+    def read(self, tokens, after=0):
+        if after == self.length:
+            self.said = ""
+        self.said += "".join(map(chr, tokens))
+
+    def best(self, options):
+        wanted = self.answer[len(self.said.split("</think>\n\n")[-1]):][:1]
+        return ord(wanted) if wanted and ord(wanted) in options else options[0]
+
+
 def test_only_one_local_model_stays_in_memory(monkeypatch):
     monkeypatch.setattr(local_model, "_loaded", {})
-    monkeypatch.setattr(local_model, "_read", lambda folder: (folder, object()))
-    first = local_model.load(Path("a"))
-    assert local_model.load(Path("a")) is first
-    local_model.load(Path("b"))
+    monkeypatch.setattr(local_model, "_read", lambda folder, context: FakeModel())
+    with local_model.use(Path("a"), 10) as first:
+        pass
+    with local_model.use(Path("a"), 10) as again:
+        assert again is first and not first.closed
+    with local_model.use(Path("b"), 10):
+        assert first.closed
     assert list(local_model._loaded) == [Path("b")]
+
+
+@pytest.mark.parametrize("wanted", ["spending | total", "spending | month", "none"])
+def test_the_model_can_only_choose_from_the_list(monkeypatch, wanted):
+    monkeypatch.setattr(local_model, "_loaded", {})
+    monkeypatch.setattr(local_model, "_read", lambda folder, context: FakeModel(wanted))
+    choices = [Choice("spending", "total"), Choice("spending", "month"), Choice("none", "total")]
+    chosen = MetricPicker({"spending": METRICS["spending"]}).pick("What did I spend?", choices)
+    assert (chosen.metric if chosen.metric == "none" else f"{chosen.metric} | {chosen.show}") == wanted

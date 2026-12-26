@@ -9,6 +9,7 @@ import pandas as pd  # type: ignore
 import plotly.graph_objects as go  # type: ignore
 
 from modules.historical.view_data import NEW, NOT_SPLIT
+from utils.card_colors import DETAIL, MAIN
 from utils.money_rules import (
     HOUSING, HOUSING_FROM_FUNDS, NON_HOUSING, NON_HOUSING_FROM_FUNDS,
 )
@@ -49,6 +50,35 @@ LABEL_MIN_SHARE = 0.06
 INCOME_COLORS = ["#5fa8f5", "#f07a3a", "#14b88f", "#b07ce0", "#f0b000", "#e0609f",
                  "#58c4dd", "#a3c95b", "#d98c5f", "#8b6ad8", "#2ec4b6", "#c9a227"]
 INCOME_UNSET_COLOR = "#7c8ba1"  # "(not set)" / "(no source)"
+
+
+# These categories keep one colour in the "By category" chart, whatever else
+# was bought in the period.
+GROCERY_COLOR = "#f5a524"
+CAR_COLOR = "#58c4dd"
+DONATION_COLOR = "#3ecf8e"
+# KPI cards, in page order: orange first row, blue second row.
+CARD_COLORS = {
+    "total_cash": MAIN,
+    "regular_spending": MAIN,
+    "monthly_saving": MAIN,
+    "retirement": MAIN,
+    "housing": DETAIL,
+    "grocery": DETAIL,
+    "car": DETAIL,
+    "giving": DETAIL,
+}
+
+
+def card_css() -> str:
+    """One rule per KPI card (container key historical_card_<name>): a colour
+    strip on top of a neutral card, like the House Expenses cards."""
+    rules = [
+        f".st-key-historical_card_{name} {{ border-top: 4px solid {color}; "
+        "background: rgba(128, 128, 128, 0.08); }"
+        for name, color in CARD_COLORS.items()
+    ]
+    return "<style>\n" + "\n".join(rules) + "\n</style>"
 
 
 def pct(value: float | None) -> str:
@@ -348,18 +378,28 @@ CATEGORY_PALETTE = ["#6fa3e6", "#f5a524", "#3ecf8e", "#b07ce0", "#f07a3a", "#58c
                     "#e0609f", "#c9a227", "#14b88f", "#9aa7b8", "#d98c5f", "#5fa8f5"]
 
 
-def category_month_chart(df: pd.DataFrame, unit: str, order: list[str] | None = None) -> go.Figure:
+def category_month_colors(cats: list[str], fixed: dict[str, str]) -> dict[str, str]:
+    """Housing and the ``fixed`` categories keep their own
+    colour in every period; the rest take the other palette colours in order."""
+    fixed = {"Housing": HOUSING_COLOR, **fixed}
+    spare = [c for c in CATEGORY_PALETTE if c not in fixed.values()]
+    others = [c for c in cats if c not in fixed]
+    return {**{c: fixed[c] for c in cats if c in fixed},
+            **{c: spare[i % len(spare)] for i, c in enumerate(others)}}
+
+
+def category_month_chart(df: pd.DataFrame, unit: str, order: list[str] | None = None,
+                         fixed: dict[str, str] | None = None) -> go.Figure:
     """Stacked bars (Stage 6b): each bar's regular spending by category,
     Housing at the bottom in the housing colour; hover shows $ and % of that
     bar's regular spending."""
     fig = go.Figure()
     cats = list(dict.fromkeys(df["category"]))
-    for i, cat in enumerate(cats):
+    colors = category_month_colors(cats, fixed or {})
+    for cat in cats:
         d = df[df["category"] == cat]
-        color = HOUSING_COLOR if i == 0 and cat == "Housing" else \
-            CATEGORY_PALETTE[i % len(CATEGORY_PALETTE)]
         fig.add_bar(
-            x=d["label"], y=d["amount"], name=cat, marker_color=color,
+            x=d["label"], y=d["amount"], name=cat, marker_color=colors[cat],
             customdata=[pct(s) for s in d["share"]],
             hovertemplate=f"%{{x}} · {cat}<br>%{{y:$,.2f}}{unit} · %{{customdata}} of "
                           "regular spending<extra></extra>",

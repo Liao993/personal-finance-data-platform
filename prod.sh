@@ -241,7 +241,9 @@ Usage: ./prod.sh <command>
                            restore BACKUP (folder or .dump), dbt, first backup
   up | down | restart | build | logs [svc] | psql
   dbt                      rebuild the dbt views + fund settings history
-  get-ai-model             download the local AI models (7 GB, once)
+  get-ai-model             download the local AI models (6 GB, once)
+  get-market-data          AI Chat: download public Bank of Canada rates (also
+                           part of the daily price job)
   chat-check               AI Chat: every number equals its page (read-only;
                            prints no amounts, only what differs)
   dbt-test                 monthly check: every dbt test (consistency checks
@@ -277,6 +279,9 @@ USAGE
 
 main() {
     local CMD="${1:-up}"
+    # Passwords and the Google key: only this Mac user may read them.
+    chmod go-rwx "$ENV_FILE" 2>/dev/null || true
+    chmod -R go-rwx "$SCRIPT_DIR/service" 2>/dev/null || true
     case "$CMD" in
         setup)
             setup_new_computer "${2:-}" ;;
@@ -339,8 +344,14 @@ main() {
             # Its own path: the app's /models mount is read-only.
             "${DC[@]}" run --rm -T --no-deps -v "$SCRIPT_DIR/models:/model-download" \
                 -e STATEMENT_AI_MODEL_DIR=/model-download/statement-reader \
-                -e CHAT_AI_MODEL_DIR=/model-download/question-reader -e HF_HUB_OFFLINE=0 \
+                -e CHAT_AI_MODEL_DIR=/model-download/question-reader \
+            -e CHAT_SEARCH_MODEL_DIR=/model-download/explanation-finder -e HF_HUB_OFFLINE=0 \
                 app python -m jobs.get_ai_models </dev/null ;;
+        get-market-data)
+            # Public Bank of Canada rates for AI Chat; sends nothing about you.
+            "${DC[@]}" up -d db
+            wait_for_db
+            "${DC[@]}" run --rm -T app python -m jobs.get_market_data </dev/null ;;
         chat-check)
             # Every AI Chat number against the page that shows it (read-only).
             "${DC[@]}" up -d db

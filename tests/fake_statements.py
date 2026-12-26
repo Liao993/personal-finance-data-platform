@@ -134,3 +134,31 @@ def stacked():
         [(40, "FLOWER MARKET")], [(40, "Bought Oct 4 for $24.20")],
         [(40, "BIKE REPAIR CO")], [(40, "Bought Oct 9 for $40.00")],
     ])
+
+
+def mixed_layouts(*, in_column: bool):
+    """Normal rows with two-line purchases between them. in_column: the
+    two-line amounts line up with the others; otherwise they sit elsewhere."""
+    def two_lines(shop, day, amount):
+        if in_column:
+            return [[(160, shop)], [(160, f"Bought Oct {day} for"), right(400, amount)]]
+        return [[(40, shop)], [(40, f"Bought Oct {day} for {amount}")]]
+
+    normal = _rows([("Oct 2", "Oct 3", "BAKERY", 11.00), ("Oct 5", "Oct 6", "CINEMA", 30.00),
+                    ("Oct 20", "Oct 21", "GARAGE", 50.00)])
+    return pdf([
+        [(40, "Statement period Oct 1, 2026 to Oct 31, 2026")],
+        [(40, "Purchases $155.20")],
+        [(40, "Date"), (100, "Posted"), (160, "Description"), right(400, "Amount")],
+        normal[0], normal[1],
+        *two_lines("FLOWER MARKET", 11, "$24.20"), *two_lines("BIKE REPAIR CO", 14, "$40.00"),
+        normal[2],
+        [(40, "Refer a friend and save $75.00")],
+    ])
+
+
+MIXED_EXPENSES = [
+    ("2026-10-02", "BAKERY", "11.00"), ("2026-10-05", "CINEMA", "30.00"),
+    ("2026-10-11", "FLOWER MARKET", "24.20"), ("2026-10-14", "BIKE REPAIR CO", "40.00"),
+    ("2026-10-20", "GARAGE", "50.00"),
+]

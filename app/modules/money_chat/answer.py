@@ -44,7 +44,7 @@ class Answer:
     sql: list[str] = field(default_factory=list)
 
 
-def _format(value, kind: str) -> str:
+def format_value(value, kind: str) -> str:
     if value is None:
         return "no data"
     if kind == "percent":
@@ -105,12 +105,19 @@ def _table(reader: Reader, metric: Metric, request: Request) -> pd.DataFrame:
     layer, show = reader.layer, request.show
     several = len(request.periods) > 1
     details = [] if several else _details(layer, metric, {*request.filters, show})
+    # Two years by month: January beside January.
+    side_by_side = several and show == "month" and all(
+        p.start and p.end and p.start.year == p.end.year for p in request.periods)
+
+    def group_label(value) -> str:
+        return pd.Timestamp(value).strftime("%m %b") if side_by_side else _group_label(value, show)
+
     columns: dict[str, dict] = {}
     for period in request.periods:
         df = reader.frame([metric.name, *details], request.filters, period, show)
         for name in [metric.name, *details]:
             label = period.label if several else layer.metrics[name].label
-            columns[label] = {_group_label(g, show): v for g, v in zip(df["group"], df[name])}
+            columns[label] = {group_label(g): v for g, v in zip(df["group"], df[name])}
     groups = list(dict.fromkeys(g for column in columns.values() for g in column))
     # A group no column has money for (a fund never used) says nothing.
     groups = [g for g in groups if any(column.get(g) for column in columns.values())]
@@ -155,17 +162,21 @@ def answer(request: Request, layer: SemanticLayer, read=read_mart) -> Answer:
             earning = (reader.values(["monthly_earning"], {}, period)["monthly_earning"]
                        if share in details else None)
             for name in details:
-                line = f"{layer.metrics[name].label}: {_format(found[name], layer.metrics[name].format)}"
+                line = f"{layer.metrics[name].label}: {format_value(found[name], layer.metrics[name].format)}"
                 if name == share and earning and found[name] is not None:
                     line += f" ({found[name] * divide / earning * 100:.2f}% of monthly earning)"
                 lines.append(line)
             if request.show == AVERAGE:
-                lines.append(f"Divided by {int(divide)} month(s) with data")
+                lines.append(f"Months counted: {int(divide)}")
     names = [", ".join(v) for v in request.filters.values()]
+    label = metric.label
+    if metric.name == "category_spending" and "category" in request.filters:  # "Grocery spending"
+        label = f"{', '.join(request.filters['category'])} spending"
+        names = [", ".join(v) for name, v in request.filters.items() if name != "category"]
     return Answer(
-        title=metric.label + (", average per month" if request.show == AVERAGE else ""),
+        title=label + (", average per month" if request.show == AVERAGE else ""),
         about=" · ".join([" vs ".join(p.label for p in periods), *names]),
-        values=[(p.label, _format(v, metric.format)) for p, v in zip(periods, values)],
+        values=[(p.label, format_value(v, metric.format)) for p, v in zip(periods, values)],
         change=_change(values[1], values[0], metric.format) if len(values) == 2 else None,
         lines=lines,
         table=(_table(reader, metric, request)

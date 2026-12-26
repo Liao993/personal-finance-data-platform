@@ -1,12 +1,15 @@
 """House Expenses cards: totals, the mortgage split and operating costs.
 
-Colors come from the text color at low opacity, so the cards read well in the
-dark and the light theme.
+Neutral cards with a color strip on top, so they read well in the dark and the
+light theme. Overview and Mortgage have a color per card; Operating costs use
+the two KPI card colors of utils/card_colors.py.
 """
 from decimal import Decimal
+from html import escape
 
 import pandas as pd  # type: ignore
 import streamlit as st  # type: ignore
+from utils.card_colors import DETAIL, MAIN
 from utils.formatting import money
 from utils.reference_data import get_mortgage_history, get_setting_amount
 
@@ -15,19 +18,22 @@ ALL_YEARS = "All years"
 CARD_CSS = """<style>
 .house-grid {display: grid; gap: 14px; margin-bottom: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));}
 .house-grid.wide {grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));}
-.house-card {padding: 14px 16px; border: 1px solid rgba(128,128,128,.28); border-top: 3px solid;
-  border-radius: 10px; background: rgba(128,128,128,.08);}
-.house-card .title {font-size: .95rem; font-weight: 600;}
-.house-card .value {font-size: 1.7rem; font-weight: 700; line-height: 1.3; margin-top: 4px;}
-.house-card .muted {font-size: .86rem; opacity: .72;}
-.house-card .note {font-size: .82rem; opacity: .72; margin-top: 8px; line-height: 1.3;}
-.house-card .line {display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: .92rem;}
+.house-grid.four {grid-template-columns: repeat(4, minmax(0, 1fr));}
+@media (max-width: 1200px) {.house-grid.four {grid-template-columns: repeat(2, minmax(0, 1fr));}}
+@media (max-width: 640px) {.house-grid.four {grid-template-columns: 1fr;}}
+.house-card {padding: 16px 18px; border: 1px solid rgba(128,128,128,.28); border-top: 4px solid var(--c);
+  border-radius: 10px; overflow-x: auto; background: rgba(128,128,128,.08);}
+.house-card .title {font-size: 1.1rem; font-weight: 600; line-height: 1.3;}
+.house-card .value {font-size: 1.9rem; font-weight: 700; line-height: 1.3; margin-top: 4px;}
+.house-card .muted {font-size: 1.02rem; opacity: .88;}
+.house-card .note {font-size: 1rem; opacity: .88; margin-top: 8px; line-height: 1.4;}
+.house-card .line {display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; margin-top: 8px; font-size: 1.08rem;}
 .house-card .line span:last-child {font-weight: 600; font-variant-numeric: tabular-nums;}
-.house-card .line i {font-style: normal; font-weight: 400; opacity: .72; margin-left: 8px;}
+.house-card .line i {font-style: normal; font-weight: 400; opacity: .85; margin-left: 8px;}
 .house-card table {width: 100%; border-collapse: collapse; margin: 8px 0 0; font-variant-numeric: tabular-nums;}
-.house-card th, .house-card td {border: 0; border-bottom: 1px solid rgba(128,128,128,.2);
-  padding: 7px 4px; text-align: right; font-size: .9rem;}
-.house-card th {font-weight: 600; opacity: .72; font-size: .82rem;}
+.house-card th, .house-card td {border: 0; border-bottom: 1px solid rgba(128,128,128,.25);
+  padding: 9px 6px; text-align: right; font-size: 1.08rem;}
+.house-card th {font-weight: 600; opacity: .88; font-size: 1rem;}
 .house-card th:first-child, .house-card td:first-child {text-align: left;}
 </style>"""
 
@@ -51,14 +57,16 @@ def percentage(part, total):
 
 
 def _card(title, value, detail, color, note="", lines=()):
-    """One card: headline amount (None = not known), detail, optional lines and note."""
+    """One card: headline amount (None = not known), detail, optional lines
+    (label, amount, % or None) and note."""
     line_html = "".join(
-        f"<div class='line'><span>{label}</span><span>{money(amount)}<i>{pct:.2f}%</i></span></div>"
+        f"<div class='line'><span>{label}</span><span>{money(amount)}"
+        f"{'' if pct is None else f'<i>{pct:.2f}%</i>'}</span></div>"
         for label, amount, pct in lines
     )
     note_html = f"<div class='note'>{note}</div>" if note else ""
     return (
-        f"<div class='house-card' style='border-top-color:{color}'>"
+        f"<div class='house-card' style='--c:{color}'>"
         f"<div class='title'>{title}</div><div class='value'>{'–' if value is None else money(value)}</div>"
         f"<div class='muted'>{detail}</div>{line_html}{note_html}</div>"
     )
@@ -72,15 +80,15 @@ def _history_card(rows, color):
         for year, principal, interest in reversed(rows)
     )
     return (
-        f"<div class='house-card' style='border-top-color:{color}'>"
+        f"<div class='house-card' style='--c:{color}'>"
         "<div class='title'>Principal and interest by year</div>"
         "<table><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Total</th>"
         f"<th>Principal %</th></tr></thead><tbody>{body}</tbody></table></div>"
     )
 
 
-def _show(cards, wide=False):
-    css_class = "house-grid wide" if wide else "house-grid"
+def _show(cards, wide=False, four=False):
+    css_class = "house-grid" + (" wide" if wide else "") + (" four" if four else "")
     st.markdown(f"<div class='{css_class}'>{''.join(cards)}</div>", unsafe_allow_html=True)
 
 
@@ -142,6 +150,8 @@ def cost_totals(expense) -> dict[str, Decimal]:
         "repairs": total(summary == "Repairs"),
         "other": total(summary == "Other"),
         "energy": total(category.isin(["Electricity", "Oil"])),
+        "electricity": total(category == "Electricity"),
+        "oil": total(category == "Oil"),
         "water": total(category == "Water & Sewage"),
     }
 
@@ -152,6 +162,26 @@ def true_house_cost(costs, principal) -> Decimal | None:
     if principal is None:
         return None if costs["mortgage"] else costs["cash_paid"]
     return costs["cash_paid"] - principal
+
+
+def plus_interest(costs, principal) -> dict[str, Decimal | None]:
+    """Operating cost and regular maintenance with the mortgage interest added;
+    None when mortgage was paid but its principal is not known."""
+    if principal is None:
+        interest = None if costs["mortgage"] else Decimal("0")
+    else:
+        interest = costs["mortgage"] - principal
+    return {
+        f"{key}_interest": None if interest is None else costs[key] + interest
+        for key in ("operating", "maintenance")
+    }
+
+
+def regular_bills(expense) -> str:
+    """The categories behind Regular maintenance, biggest first: 'Oil, Internet'."""
+    regular = expense[expense["house_summary_category"] == "Regular Expenses"]
+    amounts = regular["amount"].astype(float).groupby(regular["house_category"]).sum()
+    return ", ".join(amounts.sort_values(ascending=False).index)
 
 
 def principal_by_year(history_rows) -> dict[int, Decimal]:
@@ -168,6 +198,7 @@ def _period(expense, house_moves, principal) -> dict:
         **costs,
         "deposit": money_sum(house_moves["amount"]),
         "true_cost": true_house_cost(costs, principal),
+        **plus_interest(costs, principal),
     }
 
 
@@ -214,7 +245,7 @@ def annual_kpi(expense, transaction):
         shown = of_year(year)
         before = of_year(year - 1) if (expense_years == year - 1).any() else None
 
-    def card(title, key, color, note=""):
+    def card(title, key, color, note="", lines=()):
         """All years: the yearly average. One year: the year before, to compare."""
         value = shown[key]
         if year is None:
@@ -225,7 +256,7 @@ def annual_kpi(expense, transaction):
             detail = f"in {year}"
         else:
             detail = f"{year - 1}: {money(before[key])}"
-        return _card(title, value, detail, color, note)
+        return _card(title, value, detail, color, note, lines)
 
     period = "all years" if year is None else str(year)
     st.subheader(f"Overview, {period}")
@@ -237,21 +268,34 @@ def annual_kpi(expense, transaction):
              "Interest plus operating costs. Principal is left out."),
     ])
 
+    bills = escape(regular_bills(expense if year is None else expense[expense_years == year]))
     st.subheader(f"Operating costs, {period}")
     _show([
-        card("Total operating cost", "operating", "#2563eb", "The next three cards add up to this."),
-        card("Regular maintenance + tax", "maintenance", "#28913f", "Includes energy and water."),
-        card("Repairs", "repairs", "#7c3aed"),
-        card("Move-in, furniture + other", "other", "#9333ea"),
-        card("Energy", "energy", "#0284c7", "Electricity plus oil."),
-        card("Water & sewage", "water", "#0d9488"),
-    ])
+        card("Total operating cost", "operating", MAIN,
+             "Regular maintenance + tax, repairs, and move-in, furniture + other."),
+        card("Total operating cost + interest", "operating_interest", MAIN,
+             "Adds the mortgage interest. Same amount as True house cost."),
+        card("Regular maintenance + tax", "maintenance", MAIN,
+             f"The bills that come back every year: {bills + ', ' if bills else ''}and property tax. "
+             "No repairs, no mortgage interest."),
+        card("Regular maintenance + tax + interest", "maintenance_interest", MAIN,
+             "What the house costs in a normal year, before repairs and furniture."),
+    ], four=True)
+    _show([
+        card("Repairs", "repairs", DETAIL),
+        card("Move-in, furniture + other", "other", DETAIL),
+        card("Energy", "energy", DETAIL, "Part of regular maintenance.", lines=[
+            ("Electricity", shown["electricity"], None),
+            ("Oil", shown["oil"], None),
+        ]),
+        card("Water &amp; sewage", "water", DETAIL, "Part of regular maintenance."),
+    ], four=True)
 
     def average(value):
         return f"{money(annualized(value, months))} a year on average"
 
     st.subheader("Mortgage, all years")
-    st.caption(
+    st.markdown(
         "Payments come from the Google Sheet. The principal and interest split comes from "
         "Admin > Mortgage & income, so the Year above does not change this section."
     )

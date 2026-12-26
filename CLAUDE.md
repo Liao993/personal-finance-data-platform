@@ -35,8 +35,12 @@ dbt tests) in the same PR when the owner agrees a rule change.
   `intermediate/` int_*, `marts/core/` dim_*/fct_money_movements,
   `marts/<page>/` mart_* = the only report SQL the pages read. `semantic/` = metrics (MetricFlow,
   no dbt Cloud), the only thing AI Chat reads. See its README.
-- `app/modules/money_chat/` AI Chat: rules read dates/names, a local model only picks a metric
-  (never SQL, amounts or cloud AI); `stocks.py` answers EPS / P/E / buy signals from `load_signals()`. After a change: `./dev.sh chat-check`, `./dev.sh chat-score`.
+- `app/modules/money_chat/` AI Chat: `route.py` decides who answers: rules read dates/names, a local
+  model only picks a metric (never SQL, amounts or cloud AI); `knowledge/*.yml` = explanation cards,
+  shown word for word (a changed money rule changes its card); `records.py` single rows; `stocks.py`
+  EPS / P/E / buy signals and `portfolio.py` value / gain / targets from `load_signals()`. `look.py` cards/CSS, `short_sql.py` + `how.py` the readable SQL. `forecast.py` estimates, `market.py` public
+  Bank of Canada rates (`jobs/get_market_data.py`). Conversations, buttons, notes: `chat_*` tables
+  (`backend/chat_backend.py`); saved answers = JSON of the classes in `saved.py`. After a change: `./dev.sh chat-check`, `./dev.sh chat-score`.
 - `app/modules/upload_pdf/reader/` card statement PDFs: one reader for every card (no bank
   names), checked against printed totals; local AI only for unclear lines, offline.
 - `etl/` house Sheet sync. `tests/` pytest. `sql/queries/` saved read-only queries.

@@ -11,7 +11,6 @@ import re
 from dataclasses import dataclass, replace
 
 import pandas as pd  # type: ignore
-
 from modules.money_chat.answer import Answer
 from modules.money_chat.question import is_follow_up
 from utils.portfolio_allocation import is_signal
@@ -90,8 +89,8 @@ def read_stock_question(question: str, tickers: dict[str, str | None],
         topic = None
     if re.search(_MONEY, text):
         return None
-    named = tuple(t for t, name in tickers.items()
-                  if _said(question, t, name, topic is not None))
+    about = topic is not None or re.search(r"\b(buy|sell)\b", text) is not None
+    named = tuple(t for t, name in tickers.items() if _said(question, t, name, about))
     if topic is None and named and re.search(_TRADE, text):
         topic = SIGNAL
     past = re.search(r"\b(19|20)\d\d\b|\b(last|previous|since|ago|history|was|were)\b", text) is not None
@@ -264,7 +263,7 @@ def answer_stocks(request: StockRequest, signals: pd.DataFrame) -> Answer | str:
     else:
         headline, lines = f"{rows['ticker'].nunique()} tickers", []
     if topic == SIGNAL:
-        notes.append("This is what your own rule says, not advice.")
+        notes.append("This follows your own rule. It is not advice.")
     who = ", ".join(dict.fromkeys(rows["ticker"])) if request.tickers else (
         "your ETFs" if request.kind == "ETF" else
         "your stocks" if request.kind == "Stock" or topic != SIGNAL else "your stocks and ETFs")

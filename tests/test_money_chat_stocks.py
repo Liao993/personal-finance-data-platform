@@ -5,9 +5,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
-
 from modules.money_chat.local_model import load_examples
-from modules.money_chat.stocks import EPS, PE, SIGNAL, StockRequest, answer_stocks, read_stock_question
+from modules.money_chat.stocks import (
+    EPS,
+    PE,
+    SIGNAL,
+    StockRequest,
+    answer_stocks,
+    read_stock_question,
+)
 from utils import portfolio_allocation as pa
 
 TICKERS = {"AAA": "Alpha Widgets Inc.", "BB.TO": "Beta Bank of Canada", "FUND.TO": "Sample Index ETF",
@@ -93,7 +99,7 @@ def test_one_ticker_repeats_the_figures_of_the_page():
     assert answer_stocks(StockRequest(PE, ("AAA",)), signals).values == [("", "16.0 (forward)")]
     signal = answer_stocks(StockRequest(SIGNAL, ("AAA",)), signals)
     assert signal.values[0][1] == signals.set_index("ticker").loc["AAA", "dip_action"]
-    assert "This is what your own rule says, not advice." in signal.lines
+    assert "This follows your own rule. It is not advice." in signal.lines
 
 
 def test_list_puts_buys_first():

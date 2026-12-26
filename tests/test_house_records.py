@@ -5,9 +5,11 @@ from decimal import Decimal
 import pandas as pd
 
 from modules.house_expenses.components.charts import (
-    TOTAL as CHART_TOTAL, spending_by_category, spending_by_type, year_totals, yearly_bars,
+    TOTAL as CHART_TOTAL, spending_by_category, spending_by_type, year_bars, year_totals, yearly_panels,
 )
-from modules.house_expenses.components.kpi import cost_totals, principal_by_year, true_house_cost
+from modules.house_expenses.components.kpi import (
+    cost_totals, plus_interest, principal_by_year, regular_bills, true_house_cost,
+)
 from modules.house_expenses.components.sheet_sync import describe_edit
 from modules.house_expenses.middle_layer.records import (
     TOTAL, category_by_year, filter_rows, month_by_category, prepare,
@@ -51,7 +53,36 @@ def test_charts_leave_extra_mortgage_out_of_the_yearly_total():
     assert by_type.loc["Extra Mortgage", 2025] == Decimal("5000.00")
     assert list(by_category.index) == ["Mortgage", "Others"]
     assert by_category.loc["Others", 2024] == Decimal("300.10")
-    assert len(yearly_bars(by_type, totals).data) == 2
+    bars = year_bars(by_type.loc["Mortgage"], totals)
+    assert [bar["year"] for bar in bars] == [2025, 2024]
+    assert bars[0]["width"] == 100 and bars[0]["share"] == 100
+    # Extra Mortgage is not part of the 100%, so it shows no share.
+    assert "333.33%" not in yearly_panels(by_type, totals)
+
+
+def test_a_refund_has_no_bar_and_a_missing_year_is_zero():
+    bars = year_bars(pd.Series({2024: Decimal("50"), 2025: Decimal("-10"), 2026: None}), pd.Series(dtype=float))
+    assert [bar["width"] for bar in bars] == [0, 0, 100]
+    assert [bar["share"] for bar in bars] == [None, None, None]
+
+
+def test_interest_cards_add_interest_and_match_the_true_cost():
+    costs = cost_totals(ROWS[ROWS["year"] == 2024])
+    with_interest = plus_interest(costs, Decimal("400.00"))
+    assert with_interest["operating_interest"] == true_house_cost(costs, Decimal("400.00")) == Decimal("1300.10")
+    assert with_interest["maintenance_interest"] == Decimal("1000.00")
+    assert plus_interest(costs, None)["operating_interest"] is None
+
+
+def test_energy_splits_into_electricity_and_oil():
+    rows = pd.DataFrame({
+        "amount": [Decimal("80.10"), Decimal("300.00"), Decimal("60.00")],
+        "house_category": ["Electricity", "Oil", "Property Tax"],
+        "house_summary_category": ["Regular Expenses", "Regular Expenses", "Tax"],
+    })
+    costs = cost_totals(rows)
+    assert costs["electricity"] + costs["oil"] == costs["energy"] == Decimal("380.10")
+    assert regular_bills(rows) == "Oil, Electricity"
 
 
 def test_edit_is_described_in_plain_words():

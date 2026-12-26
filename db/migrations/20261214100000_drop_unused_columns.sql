@@ -1,6 +1,5 @@
 -- migrate:up
--- Clean-up before dbt Stage 4 (2026-12-14, thread "Clean up database
--- before dbt stage 4"). Drops columns and functions nothing uses any more,
+-- Clean-up before dbt Stage 4 (2026-12-14). Drops columns and functions nothing uses any more,
 -- so dbt only models what the app really reads. No money row changes.
 --
 --   transactions.prepaid               never read (prepaid = expense ticked

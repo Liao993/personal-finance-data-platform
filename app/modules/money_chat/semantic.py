@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+
+import yaml
 
 PROJECT_DIR = Path(os.environ.get("DBT_PROJECT_DIR")
                    or Path(__file__).resolve().parents[3] / "dbt" / "budget_project")
@@ -40,6 +43,8 @@ class Metric:
     share_of_earning: str | None
     dimensions: dict[str, str]  # short name -> MetricFlow name
     leave_out: tuple[str, ...]  # dimensions no question should pick here
+    formula: tuple[tuple[str, str], ...] = ()  # (+ or -, metric) when it is a plain sum
+    ratio: tuple[str, str] | None = None       # (metric, divided by metric)
 
     @property
     def ask_by(self) -> list[str]:
@@ -73,12 +78,20 @@ class _PostgresClient:
         self.sql_plan_renderer = PostgresSQLSqlPlanRenderer()
 
 
+def _formula(metric) -> tuple[tuple[str, str], ...]:
+    """"a + b - c" of a derived metric as signs and names; empty for anything else."""
+    expr = (metric.type_params.expr or "").replace(" ", "")
+    if not metric.type_params.metrics or not re.fullmatch(r"\w+([+-]\w+)+", expr):
+        return ()
+    return tuple((sign or "+", name) for sign, name in re.findall(r"([+-]?)(\w+)", expr))
+
+
 def manifest_path() -> Path:
     return PROJECT_DIR / "target" / "semantic_manifest.json"
 
 
 class SemanticLayer:
-    def __init__(self, manifest_json: str):
+    def __init__(self, manifest_json: str, order: list[str] | None = None):
         from metricflow.engine.metricflow_engine import MetricFlowEngine
         from metricflow_semantics.model.dbt_manifest_parser import (
             parse_manifest_from_dbt_generated_manifest,
@@ -91,7 +104,9 @@ class SemanticLayer:
         if not manifest.metrics:
             raise SemanticLayerMissing("The semantic layer has no metrics.")
         self._engine = MetricFlowEngine(SemanticManifestLookup(manifest), _PostgresClient())
-        self.metrics = {metric.name: self._metric(metric) for metric in manifest.metrics}
+        place = {name: i for i, name in enumerate(order or [])}
+        self.metrics = {metric.name: self._metric(metric) for metric in
+                        sorted(manifest.metrics, key=lambda m: place.get(m.name, len(place)))}
 
     def _metric(self, metric) -> Metric:
         meta = (metric.config.meta if metric.config else None) or {}
@@ -99,6 +114,7 @@ class SemanticLayer:
                  for d in self._engine.simple_dimensions_for_metrics([metric.name])}
         names = {short: full for full in sorted(found)
                  if (short := full.rpartition("__")[2]) in DIMENSIONS}
+        params = metric.type_params
         if "account_name" not in names:  # balances are today's, they have no period
             names |= PERIODS
         return Metric(
@@ -109,7 +125,8 @@ class SemanticLayer:
             sum_of=meta.get("sum_of"),
             words=tuple(meta.get("words", ())),
             share_of_earning=meta.get("share_of_earning"), dimensions=names,
-            leave_out=tuple(meta.get("leave_out", ())),
+            leave_out=tuple(meta.get("leave_out", ())), formula=_formula(metric),
+            ratio=(params.numerator.name, params.denominator.name) if params.numerator else None,
         )
 
     def sql(self, query: Query) -> str:
@@ -140,9 +157,16 @@ def _literals(values) -> str:
     return ", ".join("'" + value.replace("'", "''") + "'" for value in values)
 
 
+def _written_order() -> list[str]:
+    """The metrics in the order of semantic_layer.yml. dbt writes them in another
+    order after a partial parse, and the local model picks worse from a mixed-up list."""
+    file = PROJECT_DIR / "models" / "semantic" / "semantic_layer.yml"
+    return [m["name"] for m in yaml.safe_load(file.read_text())["metrics"]] if file.exists() else []
+
+
 @lru_cache(maxsize=1)
 def _load(path: str, modified: float) -> SemanticLayer:
-    return SemanticLayer(Path(path).read_text())
+    return SemanticLayer(Path(path).read_text(), _written_order())
 
 
 def get_semantic_layer() -> SemanticLayer:

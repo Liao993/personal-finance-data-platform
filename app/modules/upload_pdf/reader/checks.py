@@ -51,6 +51,18 @@ class Check:
         return None if self.printed is None else self.printed - self.read
 
 
+def is_total_line(line: Line) -> bool:
+    """True for "Purchases & debits $450.00": a printed total, not a purchase."""
+    money = find_money(line.text)
+    if len(money) != 1:
+        return False
+    return any(
+        not re.search(r"\w", line.text[:match.start()])
+        and not re.search(r"\w", line.text[match.end():money[0].number_start])
+        for regex in _LABEL_REGEX.values() for match in regex.finditer(line.text)
+    )
+
+
 def find_totals(lines: list[Line]) -> dict[str, set[Decimal]]:
     """Every figure printed right after a known label (a statement often
     repeats them, and not every repeat means the same thing)."""

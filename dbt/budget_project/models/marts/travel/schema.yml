@@ -15,7 +15,59 @@ models:
           Linked withdrawals from any fund other than the Trip fund, capped at
           the expense amount; 0 when none.
   - name: mart_travel_trips
-    description: Travel trip picker, one row per trip (Place-MMYYYY) with first / last day and total.
+    description: >
+      One row per trip (Place-MMYYYY): month, first / last expense, total, and
+      its days estimated from the expense dates. {{ doc('trip_days') }}
     columns:
       - name: trip
         data_tests: [unique, not_null]
+      - name: trip_month
+        description: Month in the trip name; a name without one uses the first expense.
+        data_tests: [not_null]
+      - name: trip_start
+        description: First day of the trip (estimated). {{ doc('trip_days') }}
+        data_tests: [not_null]
+      - name: trip_end
+        description: Last day of the trip (estimated). {{ doc('trip_days') }}
+        data_tests: [not_null]
+      - name: trip_days
+        description: trip_start to trip_end, both included. {{ doc('trip_days') }}
+        data_tests: [not_null]
+  - name: mart_travel_insights
+    description: >
+      Compare trips tab: one row per expense of a trip, with the trip's month,
+      days and when it was paid. {{ doc('trip_days') }}
+    columns:
+      - name: expense_id
+        data_tests: [unique, not_null]
+      - name: paid_when
+        description: Before, during or after the trip's (estimated) days.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Booked ahead', 'On the trip', 'After the trip']
+
+unit_tests:
+  - name: trip_days_leave_out_what_was_booked_ahead
+    description: The trip is the block of close dates that touches its month; a prepaid hotel or a late fee adds no days.
+    model: mart_travel_trips
+    given:
+      - input: ref('mart_travel_trip_expenses')
+        rows:
+          # Christmas trip over New Year, hotel paid in June, a fee in February.
+          - {expense_id: 1, trip: Montreal-122025, expense_date: 2025-06-20, amount: 800}
+          - {expense_id: 2, trip: Montreal-122025, expense_date: 2025-12-28, amount: 50}
+          - {expense_id: 3, trip: Montreal-122025, expense_date: 2026-01-02, amount: 60}
+          - {expense_id: 4, trip: Montreal-122025, expense_date: 2026-02-15, amount: 10}
+          # More booking days in March than days in the trip's own month.
+          - {expense_id: 5, trip: Lisbon-052025, expense_date: 2025-03-01, amount: 400}
+          - {expense_id: 6, trip: Lisbon-052025, expense_date: 2025-03-02, amount: 300}
+          - {expense_id: 7, trip: Lisbon-052025, expense_date: 2025-05-10, amount: 90}
+          # No month in the name, one expense: one day.
+          - {expense_id: 8, trip: Weekend, expense_date: 2024-08-03, amount: 70}
+          - {expense_id: 9, trip: '', expense_date: 2024-08-03, amount: 5}
+    expect:
+      rows:
+        - {trip: Montreal-122025, trip_month: 2025-12-01, first_day: 2025-06-20, last_day: 2026-02-15, total: 920, trip_start: 2025-12-28, trip_end: 2026-01-02, trip_days: 6}
+        - {trip: Lisbon-052025, trip_month: 2025-05-01, first_day: 2025-03-01, last_day: 2025-05-10, total: 790, trip_start: 2025-05-10, trip_end: 2025-05-10, trip_days: 1}
+        - {trip: Weekend, trip_month: 2024-08-01, first_day: 2024-08-03, last_day: 2024-08-03, total: 70, trip_start: 2024-08-03, trip_end: 2024-08-03, trip_days: 1}

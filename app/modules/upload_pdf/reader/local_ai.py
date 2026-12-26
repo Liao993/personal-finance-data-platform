@@ -2,8 +2,8 @@
 
 Used only for lines the rules in parse.py could not place, so most statements
 never start it. Privacy: the model is a folder of files on this computer
-(downloaded once, see RUNBOOK.md), loaded with the Transformers library in
-offline mode. Nothing on the statement is sent anywhere.
+(downloaded once, see RUNBOOK.md), run by the llama.cpp library, which has no
+way to go online. Nothing on the statement is sent anywhere.
 
 The model may only copy. Every row it returns is checked against the text it
 was given (read_reply): an amount that is not printed, or a shop that is not
@@ -20,11 +20,13 @@ from modules.upload_pdf.reader.parse import ParsedStatement, Transaction
 from modules.upload_pdf.reader.pdf_lines import Line
 from modules.upload_pdf.reader.values import find_dates, find_money
 from utils import local_model
-from utils.local_model import LocalAIUnavailable  # noqa: F401 (pages catch it)
+from utils.local_model import START, LocalAIUnavailable, message  # noqa: F401 (pages catch it)
 
 MODEL_DIR = Path(os.environ.get("STATEMENT_AI_MODEL_DIR", "/models/statement-reader"))
 BLOCKS_PER_PROMPT = 8  # short prompts: a small model starts mixing up long ones
 MAX_BLOCKS = 80        # keeps the slowest case to a few minutes
+MOST_REPLY = 45 * BLOCKS_PER_PROMPT  # tokens: about one line per block
+CONTEXT = 8192         # tokens the model can hold: the prompt and its reply
 BLOCK_LINES = 4        # a transaction is spread over this many lines at most
 
 SYSTEM_PROMPT = """You read lines copied from a credit card statement and list the transactions in them.
@@ -50,22 +52,11 @@ def is_installed() -> bool:
 
 
 def ask_model(text: str) -> str:
-    tokenizer, model = local_model.load(MODEL_DIR)  # first: it explains a missing model or library
-    import torch
-
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": EXAMPLE_INPUT},
-        {"role": "assistant", "content": EXAMPLE_REPLY},
-        {"role": "user", "content": text},
-    ]
-    inputs = tokenizer.apply_chat_template(
-        messages, add_generation_prompt=True, return_tensors="pt", return_dict=True,
-        enable_thinking=False,  # ignored by models without a thinking mode
-    )
-    with torch.inference_mode():
-        output = model.generate(**inputs, max_new_tokens=45 * BLOCKS_PER_PROMPT, do_sample=False)
-    return tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+    prompt = (message("system", SYSTEM_PROMPT) + message("user", EXAMPLE_INPUT)
+              + message("assistant", EXAMPLE_REPLY) + message("user", text)
+              + f"{START}assistant\n")
+    with local_model.use(MODEL_DIR, CONTEXT) as model:
+        return model.reply(prompt, most=MOST_REPLY)
 
 
 def blocks_to_ask(parsed: ParsedStatement) -> list[list[Line]]:

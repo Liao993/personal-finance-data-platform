@@ -66,3 +66,19 @@ def fetch_all_trips():
     if df.empty:
         return []
     return sort_trips_latest_first(df["trip"].tolist(), dict(zip(df["trip"], df["last_day"])))
+
+
+def fetch_trip_insights():
+    """Every expense of every trip, with the trip's month, estimated days and
+    when it was paid (dbt mart_travel_insights), for the Compare trips tab."""
+    df = read_mart("""
+        SELECT expense_id, trip, trip_month, trip_start, trip_end, trip_days,
+               expense_date, items, travel_category, paid_when, amount, paid_by_me
+        FROM {schema}.mart_travel_insights
+        ORDER BY expense_date, expense_id
+    """)
+    if df is None:
+        return pd.DataFrame()
+    for col in ("amount", "paid_by_me"):
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0).astype(float)
+    return df
