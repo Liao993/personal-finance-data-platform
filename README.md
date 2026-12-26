@@ -22,8 +22,7 @@ a fake seed and documentation only.
 
 [![Demo: a statement upload, dbt lineage, the cash flow page and the AI chat](media/demo.gif)](media/demo.mp4)
 
-**[Watch the full video](media/demo.mp4)** (no sound, captions on screen). It was recorded on
-the running app with the fake seed of this repository; loading times are cut.
+**[Watch the full video](media/demo.mp4)**
 
 ## Where to look
 
