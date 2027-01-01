@@ -2,9 +2,9 @@
 
 **Manage your money and investments in one place: what you spend, what you save, and how your portfolio is doing.**
 
-I built this platform to help me with my own financial management and investment decisions.
-Upload a bank statement, see everything in clear dashboards, and ask questions in plain
-English. It runs privately on your own computer.
+I built this platform and use it every month to run my household finances. It reads bank
+statements, runs automated checks on the data, shows where the money goes, and answers
+questions through a private AI chat that runs on my own computer.
 
 This demo shows the full journey from raw data to answers. All data shown is invented.
 
