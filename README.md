@@ -1,9 +1,12 @@
 # Personal Finance Data Platform
 
-**Turns bank statements into tested numbers, clear dashboards and an AI chat you can ask about them.**
+**Shows where the money goes, how much is saved, and what is set aside for each goal.**
 
-I designed and built this platform, and I use it every month to manage my own
-finances. To keep those private, everything shown here uses invented data.
+Savings for retirement, a house and travel are often spread over several bank accounts, so no
+single statement can answer these questions. I designed and built a platform that brings
+everything together: the data pipeline, database, data models, dashboards and an AI chat.
+I use it every month to manage my own finances. To keep those private, all data shown here
+is invented.
 
 [![Tests](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml)
 [![Database and dbt](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml)
