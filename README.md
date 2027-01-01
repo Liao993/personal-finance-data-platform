@@ -96,7 +96,7 @@ plan, approve, build, review.
 
 ## Want more?
 
-- **[Watch one statement become an answer](media/demo.mp4?raw=true)** (short video, MP4): a PDF is
+- **[Introduction to the whole application](media/demo.mp4?raw=true)** (video, MP4): a PDF is
   read and checked, dbt builds and tests the models, the dashboard shows where the money went,
   and the AI chat answers a question about it
 - **[Engineering details](ENGINEERING.md)**: architecture, design decisions and trade-offs, data quality and AI evaluation
