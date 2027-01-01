@@ -54,7 +54,8 @@ are written down first, then tested.
 
 Answers real questions: where did the money go, and how much was saved? The
 report pages read tested dbt models, and each metric has a written definition.
-I develop the charts with the help of AI.
+I develop the charts with AI, and wrote about how:
+[5 prompt habits for better charts](https://ourdatajourney.substack.com/p/data-visualization-with-ai-5-prompt-26-12-28).
 
 [Report models](dbt/budget_project/models/marts) · [Metric definitions](dbt/budget_project/models/semantic/semantic_layer.yml) · [Dashboard pages](app/pages)
 

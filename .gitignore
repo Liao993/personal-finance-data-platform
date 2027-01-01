@@ -11,8 +11,11 @@
 *.env
 service/
 
-# --- Private money rules document ---
+# --- Private documents, never part of this copy ---
 MONEY_RULES.md
+AGENTS.md
+.agents/
+docs/
 
 # --- Real personal data (backups and exports) ---
 backups/

@@ -94,7 +94,6 @@ amounts, names or results, so they are safe to commit.
 | `12_trip_names_to_fix.sql` | Trips whose name is not Place-MMYYYY (e.g. Vancouver-102026) |
 | `13_historical_year_check.sql` | Historical Stats per year (income, drawdown, housing, non-housing, fund saving) to compare with your own numbers |
 | `14_cent_residue_check.sql` | Stray cents: Current Saving cells below $0 or a few cents off, their last rows, and months whose saving split is a cent off (with fixes) |
-| `15_orphan_names.sql` | Names records use that are missing from their Admin list (category, travel category, payment method, fund, account, income source, payer). Run before deploying the name foreign keys |
 
 These were the built-in buttons of the old Statement Viewer page.
 
