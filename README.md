@@ -54,8 +54,8 @@ are written down first, then tested.
 
 Answers real questions: where did the money go, and how much was saved? The
 report pages read tested dbt models, and each metric has a written definition.
-I develop the charts with AI, and wrote about how:
-[5 prompt habits for better charts](https://ourdatajourney.substack.com/p/data-visualization-with-ai-5-prompt-26-12-28).
+I built the first charts myself, then redesigned them with AI:
+[my 5 prompt habits for better charts](https://ourdatajourney.substack.com/p/data-visualization-with-ai-5-prompt-26-12-28).
 
 [Report models](dbt/budget_project/models/marts) · [Metric definitions](dbt/budget_project/models/semantic/semantic_layer.yml) · [Dashboard pages](app/pages)
 
@@ -96,6 +96,8 @@ plan, approve, build, review.
 
 ## Want more?
 
-- **[Watch the 73-second video](media/demo.mp4?raw=true)** (MP4 download)
-- **[Engineering details](ENGINEERING.md)**: design decisions, testing, AI evaluation and what I learned
+- **[Watch one statement become an answer](media/demo.mp4?raw=true)** (short video, MP4): a PDF is
+  read and checked, dbt builds and tests the models, the dashboard shows where the money went,
+  and the AI chat answers a question about it
+- **[Engineering details](ENGINEERING.md)**: architecture, design decisions and trade-offs, data quality and AI evaluation
 - **[Runbook](RUNBOOK.md)**: run it with invented data, deploy, back up and restore

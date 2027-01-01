@@ -1,36 +1,30 @@
 # Engineering details
 
-How the platform is built and why. The short version is in the
-[README](README.md), and setup and operations are in [RUNBOOK.md](RUNBOOK.md).
+This document explains how the platform is designed, which trade-offs were made, and how
+its results are verified. For a short overview, see the [README](README.md). To run or
+operate it, see the [runbook](RUNBOOK.md).
 
-## At a glance
+**Contents:** [Problem](#the-problem) · [Architecture](#architecture) ·
+[Data model](#data-model) · [Data engineering](#data-engineering-decisions) ·
+[Data quality](#data-quality) · [AI engineering](#ai-engineering) ·
+[Security](#security-and-privacy) · [Delivery and operations](#delivery-and-operations) ·
+[Limitations](#known-limitations-and-next-steps)
 
-| | |
-|---|---|
-| **Sources** | Card statement PDFs (any layout: one rule-based reader, checked against printed totals), web forms (Streamlit), a Google Sheet (house costs), live market prices, the Bank of Canada's open API |
-| **Storage** | PostgreSQL 14, 30+ tables, triggers for linked records, foreign keys on every pick-list name, `NUMERIC` money |
-| **Schema changes** | 50 versioned [dbmate](https://github.com/amacneil/dbmate) migrations, the only source of the schema |
-| **Transformation** | dbt (1.11, Postgres): 28 models in 4 layers, 1 SCD type 2 snapshot, docs blocks generated from the business rules |
-| **Data quality** | dbt generic + unit + singular tests (row conservation, reconciliation checks): 125 data tests, 6 unit tests and 727 pytest tests |
-| **CI** | 3 GitHub Actions workflows: lint + tests + secret scan, migrations + `dbt build` on a throwaway Postgres, Docker image build |
-| **Ops** | Docker Compose dev/prod stacks, scripted deploy, scheduled backups with checksums, a weekday price + EPS job with an e-mailed buy report and a monthly savings report as an AES-256 encrypted PDF (credentials in macOS Keychain only), one-command setup on a new computer |
-| **AI** | Offline chat on a dbt semantic layer: small local models pick a metric or find an explanation, never write SQL or amounts; scored with fixed question sets |
+## The problem
 
-## The business problem
+Savings goals such as retirement, a house, travel and emergencies are spread over several
+bank accounts, and one account often holds money for several goals. Spending arrives from
+card statements, cash and a shared house spreadsheet. Three questions needed manual
+reconciliation every month:
 
-My savings goals (retirement, house, travel, emergency, medium-term) are
-spread across several bank accounts, and one account often holds money for
-several goals. Spending arrives from card statements, cash and a shared house
-spreadsheet. A spreadsheet could not answer the questions I care about without
-a monthly reconciliation project:
+- How much was really spent this year, and how much of it came from savings?
+- How much is in each fund right now, whichever account holds it?
+- What share of earnings went to each goal, month by month?
 
-- How much did I really spend this year, and how much of it came from savings?
-- How much is in each fund right now, whatever account it sits in?
-- What share of my earnings went to each goal, month by month?
-
-So the platform models money by **fund (purpose)**, not by bank account, and
-the money rules are written down first and tested. The full rules document
-(`MONEY_RULES.md` in code comments) is private and not part of this repository.
+The platform therefore models money by **fund (its purpose)** instead of by bank account.
+The business rules were written down before the models, and automated tests enforce them.
+The full rules document (`MONEY_RULES.md` in code comments) is private and not part of this
+repository.
 
 ## Architecture
 
@@ -83,127 +77,154 @@ flowchart LR
     RAW --> SNAP
 ```
 
-Data flows one way. The app and database triggers write the raw tables; dbt
-only reads them and builds views in its own schema; the report pages read only
-the marts. Python keeps presentation work (period selection, percentages,
-charts), so every number on a page traces back to one SQL model.
+Data flows in one direction:
 
-## Analytics engineering: the dbt layer
+1. **Write side.** The application and database triggers write the raw tables in PostgreSQL.
+2. **Transformation.** dbt reads the raw tables and builds views in its own schema.
+3. **Read side.** Report pages read only the marts, and the AI chat reads its amounts through the
+   semantic layer. Python handles presentation: period selection, percentages and charts.
 
-Details: [dbt/budget_project/README.md](dbt/budget_project/README.md).
+As a result, a number on a report page can be traced back to one SQL model.
 
-| Layer | Models | Job |
+| Area | Technology |
+|---|---|
+| Ingestion | Python, Pydantic validation, PDF reader, Google Sheets API, market price and Bank of Canada APIs |
+| Storage | PostgreSQL 14, 30+ tables, 50 versioned [dbmate](https://github.com/amacneil/dbmate) migrations |
+| Transformation | dbt 1.11: 28 models in 4 layers, one SCD type 2 snapshot, MetricFlow semantic layer |
+| Presentation | Streamlit |
+| AI | Small local models through llama.cpp, offline |
+| Delivery | Docker Compose, GitHub Actions, separate development and production stacks |
+
+## Data model
+
+| Layer | Main models | Responsibility |
 |---|---|---|
-| `staging/` | `stg_income`, `stg_expense`, `stg_transactions` | One view per raw table: rename, cast, flags. No joins, no business rules |
-| `intermediate/` | `int_*_labelled`, `int_fund_transfer_pairs`, `int_income_deposits`, ... | Pair the two sides of a fund transfer, label each row with its `movement_kind` |
-| `marts/core/` | `dim_funds`, `dim_accounts`, `dim_date`, ..., **`fct_money_movements`** | Conformed dimensions and the ledger: one row per money event, 29 labelled kinds, amount always positive |
-| `marts/<page>/` | `mart_home_cash_flow_monthly`, `mart_historical_month_facts`, `mart_current_saving_balances`, `mart_travel_trips`, `mart_travel_insights`, `mart_portfolio_account_cash`, ... | Page-shaped aggregates; the only SQL the dashboards read |
-| `semantic/` | `sem_money_parts`, `sem_travel`, `semantic_layer.yml` | The metrics AI Chat may answer with, defined once and compiled by MetricFlow |
-| `snapshots/` | `fund_settings_history` | SCD type 2 history of each fund's type, % of saving and order |
+| `staging/` | `stg_income`, `stg_expense`, `stg_transactions` | One view per raw table: rename, cast, add flags. No joins and no business rules |
+| `intermediate/` | `int_*_labelled`, `int_fund_transfer_pairs` | Pair both sides of a fund transfer and label every row with its `movement_kind` |
+| `marts/core/` | `dim_funds`, `dim_accounts`, `dim_date`, **`fct_money_movements`** | Conformed dimensions and a ledger with one row per money event, in 29 labelled kinds |
+| `marts/<page>/` | `mart_home_cash_flow_monthly`, `mart_travel_trips`, ... | Aggregates shaped for one report page |
+| `semantic/` | `sem_money_parts`, `sem_travel`, `semantic_layer.yml` | Governed metrics, defined once and compiled to SQL by MetricFlow |
+| `snapshots/` | `fund_settings_history` | SCD type 2 history of each fund's settings |
 
-Design choices worth calling out:
-
-- **Business rules as a spec, not tribal knowledge.** A private
-  rules document defines every money term (what counts as spending, saving, a fund-paid
-  expense, money that is not mine). `models/docs.md` quotes it, column
-  descriptions reuse those blocks, and a pytest check fails if the
-  dbt `accepted_values` list and the SQL ever name different movement kinds.
-- **One labelled ledger, pages moving onto it.** `fct_money_movements` holds
-  every money event once, and a test proves no row is lost. So far one
-  Historical chart (spending by category) aggregates it; the other page marts
-  read staging and the intermediate models. Moving Home and Historical onto the
-  ledger is on the roadmap.
-- **Shared rules live once.** Where the write side (triggers) and the read side
-  (dbt) need the same rule, both call the same database function.
-- **Views everywhere.** A few thousand rows a month do not need tables; views
-  are always fresh and need no refresh job. Migrations drop the dbt views first
-  and dbt rebuilds them after, so a column change is never blocked.
-
-## Data quality and testing
-
-| Check | Tool | Runs where |
+| Decision | Reason | Trade-off |
 |---|---|---|
-| Keys unique and not null, accepted values, relationships | dbt generic tests | CI on the fake seed, and monthly on real data (`./prod.sh dbt-test`) |
-| One rule in, one `movement_kind` out (made-up rows) | dbt unit tests | CI |
-| Every source row lands in the ledger exactly once | dbt singular test | CI and monthly |
-| Reconciliation: month saving adds up, every fund transfer is paired, no unlinked withdrawal, withdrawal signs | dbt singular tests (`tests/consistency/`) | CI and monthly |
-| Python logic: money rules, parsers, validation, filters, ETL sync plan | pytest (`tests/`, no database needed) | CI on every change |
-| Migrations apply cleanly from empty, dbt rebuilds after a migration | shell + SQL in `scripts/ci/` | CI when `db/` or `dbt/` changes |
+| One labelled ledger for all money events | Each event is classified once, and a test proves that no source row is lost | Only one Historical chart reads it so far. The other marts still use the staging and intermediate models |
+| Views instead of tables | Results are always current and need no refresh job. The data is small, a few thousand rows a month | Would need incremental models at a larger volume |
+| Shared logic in database functions | Triggers and dbt call the same function, so the write and read sides cannot disagree | Some logic lives outside dbt |
+| Definitions stored as dbt docs blocks | Column descriptions reuse one definition of each term | A rule change touches the docs, the SQL and the tests together |
 
-On the fake seed a failing dbt test fails CI. On real data the same tests run
-as warnings and keep the failing rows in an audit schema, so a data problem is
-listed for a manual fix but never blocks a deploy.
+More detail is in the [dbt project README](dbt/budget_project/README.md).
 
 ## Data engineering decisions
 
-- **Versioned, forward-only migrations.** Every schema change is a dbmate file
-  applied exactly once per database; existing rows are converted safely
-  (add, backfill, then enforce). Dev, prod and CI build from the same folder.
-- **Integrity in the database, not only in the app.** Triggers create and
-  re-sync the fund withdrawal linked to an expense; foreign keys with
-  `ON UPDATE CASCADE` let a category be renamed everywhere in one statement;
-  a unique index stops the same statement line being loaded twice.
-- **Idempotent, reviewable ETL.** The Google Sheet sync shows a preview of what
-  would change, then applies only if the sheet and database still match that
-  exact preview. PDF imports go through a human review table before loading.
-- **Dev/prod separation by design.** Separate Compose projects, ports and
-  volumes; the fake seed refuses to run on any database not marked as
-  development, so test data can never overwrite real data.
-- **Operations a team could hand over.** Scripted deploy (backup, pull, build,
-  migrate, start, dbt), scheduled backups with checksums and a second copy,
-  restore in one transaction, a one-command rebuild on a new computer, and a
-  read-only database role for ad hoc SQL. See [RUNBOOK.md](RUNBOOK.md).
-- **Security and privacy.** Secrets and data are git-ignored, CI runs a secret
-  scan on every change, and the AI assistant used for development is blocked from
-  reading env files, backups and production containers
-  (`.claude/settings.json`).
-- **Small CI.** Path filters run the database and Docker checks only when their
-  files change, and a newer push cancels the older run.
+| Decision | How it works | What it prevents |
+|---|---|---|
+| Forward-only migrations | Development, production and CI build from the same files. Existing rows are converted in three steps: add, backfill, enforce | Schema drift and unsafe changes to existing data |
+| Integrity in the database | Foreign keys with `ON UPDATE CASCADE`, triggers for linked records, `NUMERIC` amounts, and a unique index on statement lines | Orphaned names, rounding errors and duplicate imports |
+| Preview before load | The Google Sheet sync applies a change only when the sheet and the database still match the preview | Overwriting data that changed in the meantime |
+| Reconciled PDF import | The reader finds columns by their position on the page, compares the rows with the printed totals, and shows them for review before loading | Silent data loss when a bank changes its layout |
+| Separate environments | Each stack has its own Compose project, ports and volumes. Test data refuses to load into a database that is not marked as development | Test data in production |
 
-## AI engineering decisions
+## Data quality
 
-- **Governed AI, not free-form text-to-SQL.** The chat page answers from a dbt
-  semantic layer (`models/semantic/semantic_layer.yml`, dbt Core + MetricFlow,
-  no dbt Cloud). A small model on the owner's computer (Qwen3-1.7B, offline) may only choose one
-  metric from a closed list; plain rules read the dates and names, MetricFlow
-  writes the SQL, and code writes the sentence, so the model can pick the wrong
-  metric but never state a made-up amount. EPS, P/E and buy signal questions are
-  read by rules and repeat the Portfolio page's own signal; so do portfolio value,
-  gain, distance from the targets, and how to split new money over them.
-- **Estimates that admit their error.** "How much will I spend on groceries next
-  year?" tries two simple rules on the owner's own past months, uses the one that
-  was less wrong, and shows its average miss.
-- **Public data in, no private data out.** Interest rate, inflation and US dollar
-  questions use Bank of Canada data that a job downloads into Postgres and dbt
-  models; the request names four public series and a date, and a question never
-  goes online.
-- **Retrieval that shows its source.** "How is my retirement saving calculated in
-  2025?" is matched by meaning (a 67 MB embedding model, offline) to one of 58
-  written cards, and the card is shown word for word with its source, never
-  rewritten by a model. A worked example with real numbers comes from the
-  semantic layer and must add up to the cent (240 of 240 in `chat-check`). Below
-  a similarity threshold the chat says it does not know.
-- **Conversations as state, not as a prompt.** Every answer keeps its request
-  (number, names, period, view); "and in 2024?" or "show me the records" changes
-  only what it says. That works for as many turns as you like and costs no time.
-  Up to five conversations are kept in Postgres (answers as typed JSON, never
-  pickle), with suggested follow-ups, own question buttons, own notes, and a
-  thumbs up/down that lists what to improve.
-- **AI that is measured.** `chat-check` compares every chat number with the
-  number on its dashboard (831 of 831 equal on the fake seed). `chat-score` runs
-  questions the models never see as examples: 37 of 39 right for numbers, 23 of 25
-  for explanations asked in new words (16 of 25 before the cards were improved with
-  them), 47 of 47 follow-ups. Names are invented and the questions are written by the
-  developer, so real wording may score lower. Ideas that scored worse were dropped:
-  examples picked per question (35 of 40 and slower) and an embedding model ten times
-  larger (no better, nine times slower).
-- **Hybrid PDF extraction, fully offline.** One reader finds the date and amount
-  columns of any card statement from their position on the page, then reconciles
-  the rows with the printed totals, so a layout change is caught instead of
-  silently losing rows. A row whose shop seems to be printed on another line gets
-  a warning, because a total cannot show that. Only lines the rules cannot place go to a small local
-  model (Qwen2.5-1.5B through llama.cpp, offline), and a row it returns is kept
-  only if its amount and words are printed together on the statement.
+| What is verified | Method | When |
+|---|---|---|
+| Keys, accepted values and relationships | dbt generic tests | CI, and monthly in production |
+| Each rule gives the expected `movement_kind` | dbt unit tests | CI |
+| Every source row reaches the ledger exactly once | dbt singular test | CI, and monthly in production |
+| Savings add up, transfers are paired, withdrawals are linked | dbt [consistency tests](dbt/budget_project/tests/consistency) | CI, and monthly in production |
+| Parsers, validation, money logic and the sync plan | pytest, no database needed | CI, on every change |
+| Migrations build an empty database, and dbt rebuilds after a migration | [Shell and SQL checks](scripts/ci) | CI, when `db/` or `dbt/` changes |
+
+In total there are 125 dbt data tests, 6 dbt unit tests and 727 Python tests.
+
+Severity depends on the environment. In CI, a failing dbt test blocks the change. In
+production, it raises a warning and stores the failing rows for review, so a data issue is
+visible without blocking a release.
+
+## AI engineering
+
+### Design: the model selects, code calculates
+
+Letting a language model write SQL can produce an answer that looks right and is wrong. In
+this application the model never writes SQL and never states an amount:
+
+1. Rules read the dates and names in the question.
+2. A small local model (Qwen3-1.7B) chooses one metric from a closed list.
+3. MetricFlow compiles the SQL for that metric, and code writes the sentence.
+
+The model can still choose the wrong metric, but it cannot invent a number. Each answer
+shows how it was worked out, so the user can notice a wrong choice.
+
+| Capability | Approach |
+|---|---|
+| Explanations | An embedding model (67 MB) finds one of 58 written cards, which is shown word for word with its source. Below a similarity threshold, the chat says that it does not know |
+| Follow-up questions | Each answer keeps its request as structured state. "And in 2024?" changes only the period |
+| Forecasts | Two simple methods are tested on past months. The more accurate one is used, and its average error is shown |
+| Portfolio and stock questions | Rules read the question and return the values of the Portfolio page |
+| Unclear statement lines | A local model (Qwen2.5-1.5B) reads only the lines that the rules cannot place. Its result is kept only if the amount and words are printed on the statement |
+
+### Evaluation
+
+| Check | Result |
+|---|---|
+| Chat amounts equal to the dashboard amounts | 831 of 831 |
+| Worked examples that add up to the cent | 240 of 240 |
+| Correct metric chosen for a question | 37 of 39 |
+| Correct explanation found for a question | 23 of 25 |
+| Follow-up questions understood | 47 of 47 |
+
+The checks use invented data, and the scored questions are not among the models' examples. The
+developer wrote the questions, and the explanation cards were improved after a first score
+of 16 of 25, so accuracy on real questions may be lower.
+
+Evaluation also decides what is left out. Choosing examples separately for each question scored
+lower and was slower. An embedding model ten times larger was nine times slower and no more
+accurate. Neither was adopted.
+
+## Security and privacy
+
+- **Local by design.** The application, database and AI models run on one computer. Statements
+  are processed in memory and never leave it.
+- **Minimal outbound requests.** The Bank of Canada request contains only the names of public
+  series and a date. Chat questions are never sent online.
+- **Least privilege.** Ad hoc analysis uses a read-only database role.
+- **Protected secrets.** Credentials and data are excluded from Git, and CI scans every change for
+  secrets. E-mail credentials are stored in the macOS Keychain, and the monthly report is an
+  AES-256 encrypted PDF.
+- **Guardrails for AI agents.** [Permission rules and a hook](.claude) block coding agents from
+  environment files, backups and production containers.
+
+## Delivery and operations
+
+- **Continuous integration.** Three GitHub Actions workflows cover linting, tests and secret
+  scanning; migrations and `dbt build` on a temporary database; and the Docker image. Path
+  filters run the last two only when relevant files change.
+- **Deployment.** One command backs up the database, builds the image, applies migrations,
+  starts the application and rebuilds the dbt models.
+- **Backup and recovery.** Backups are scheduled, verified with checksums and copied to a second
+  location. A restore runs in one transaction, and one command sets up a new computer from
+  a backup.
+- **Scheduled jobs.** Market prices and earnings data are updated on weekdays, and a savings report is
+  sent every month.
+
+## Known limitations and next steps
+
+| Limitation | Next step |
+|---|---|
+| Most report marts do not read the ledger yet | Move the Home and Historical marts onto `fct_money_movements` |
+| Portfolio holdings are calculated in Python | Model them in dbt |
+| Views recalculate on every read | Use incremental models if the history outgrows them |
+| The AI evaluation set is small and written by the developer | Add questions from real use |
+
+## Lessons learned
+
+- **Define the business rules first.** Written and tested definitions removed most
+  disagreements between two reports.
+- **Keep report logic in dbt.** Moving it out of Python made the numbers traceable and the
+  application code simpler.
+- **Apply team practices to a personal project.** Small changes, CI, migrations and a runbook make it
+  safe to change a system that is in use every month.
 
 ## Repository layout
 
@@ -215,23 +236,7 @@ dbt/          budget_project/: staging, intermediate, marts, semantic, snapshots
 etl/          Google Sheet house-cost sync (extract, transform, preview/apply load)
 sql/queries/  saved read-only queries for ad hoc analysis
 tests/        pytest suite (no database needed)
-media/        demo video
+media/        demo video and screenshots
 scripts/      backup scripts and CI checks
 .github/      CI workflows
 ```
-
-## What I learned
-
-- Writing the business rules down first (and testing against them) removed
-  most of the "why do these two pages disagree" bugs.
-- Moving report logic out of Python into dbt marts made every number
-  traceable and testable, and made the pages much thinner.
-- Treating a personal project like a team project (small PRs, CI, migrations,
-  a runbook) is what made it safe to change while I depend on it every month.
-
-## Roadmap
-
-- Home and Historical marts onto `fct_money_movements`, so each rule is written once
-- Portfolio holdings into the dbt layer
-- Incremental models if history grows past what views handle comfortably
-- A separate conversational-analytics project on top of the governed marts
