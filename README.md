@@ -1,8 +1,9 @@
 # Personal Finance Data Platform
 
-**Bank statements in, tested numbers and an offline AI chat out.**
-I designed and built it, and I use it every month for my own finances.
-Everything shown here is invented data.
+**Turns bank statements into tested numbers, clear dashboards and an AI chat you can ask about them.**
+
+I designed and built this platform, and I use it every month to manage my own
+finances. To keep those private, everything shown here uses invented data.
 
 [![Tests](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml)
 [![Database and dbt](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml)
@@ -13,7 +14,7 @@ Everything shown here is invented data.
 
 | 28 dbt models | 131 dbt tests | 727 Python tests | 831 of 831 |
 |:---:|:---:|:---:|:---:|
-| in 4 layers | data and unit tests | no database needed | chat numbers equal to the dashboard |
+| in 4 layers | data and unit tests | for the app's logic | AI chat numbers that match the dashboard |
 
 ## What it shows, by role
 
@@ -25,7 +26,7 @@ Everything shown here is invented data.
 
 ![A card statement read from PDF and matched with its printed total](media/ingest.png)
 
-Loads PDFs, forms, a Google Sheet and two online price and rate sources into
+Loads PDFs, web forms, a Google Sheet and two online price and rate sources into
 PostgreSQL. Each statement is checked against its printed total.
 
 [PDF reader](app/modules/upload_pdf/reader) · [Sheet sync](etl) · [50 migrations](db/migrations) · [CI](.github/workflows)
@@ -35,12 +36,12 @@ PostgreSQL. Each statement is checked against its printed total.
 
 ### Analytics Engineer
 
-![dbt lineage from raw tables to the ledger](media/lineage.png)
+![dbt lineage: raw tables, staging, intermediate, ledger, report mart](media/lineage.png)
 
 Turns raw tables into one ledger and page marts with dbt. The business rules
 are written down first, then tested.
 
-[dbt project](dbt/budget_project) · [Business rules](MONEY_RULES.md) · [Consistency tests](dbt/budget_project/tests/consistency)
+[dbt project](dbt/budget_project) · [Consistency tests](dbt/budget_project/tests/consistency)
 
 </td>
 </tr>
@@ -53,6 +54,7 @@ are written down first, then tested.
 
 Answers real questions: where did the money go, and how much was saved? The
 report pages read tested dbt models, and each metric has a written definition.
+I develop the charts with the help of AI.
 
 [Report models](dbt/budget_project/models/marts) · [Metric definitions](dbt/budget_project/models/semantic/semantic_layer.yml) · [Dashboard pages](app/pages)
 
@@ -76,7 +78,7 @@ defined metric and never writes SQL or amounts. Accuracy is measured.
 
 ```mermaid
 flowchart LR
-    A[PDFs, forms,<br/>Google Sheet, APIs] --> B[Python<br/>read and check]
+    A[PDFs, web forms,<br/>Google Sheet, APIs] --> B[Python<br/>read and check]
     B --> C[(PostgreSQL)]
     C --> D[dbt<br/>clean, label, test]
     D --> E[Dashboards]
@@ -85,9 +87,9 @@ flowchart LR
 
 ## How I work with AI agents
 
-I started this app in April 2025. Since December 2026 I extend it with AI agents:
-I set the rules and decide what gets built, the agent writes code and tests, and I
-check the result on my own data and release it. [Guardrails](.claude/hooks) keep
+I built this app first, and later brought in AI agents to improve it. I set the
+rules and decide what gets built, the agent writes code and tests, and I check the
+result on my own data and release it. [Guardrails](.claude/hooks) keep
 agents away from my real data, and [my workflow](.claude/skills) is written down:
 plan, approve, build, review.
 

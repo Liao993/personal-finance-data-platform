@@ -19,9 +19,9 @@ real data lives only in the owner's local prod volume and backups.
 
 ## Money rules
 
-`MONEY_RULES.md` defines every money term and what each page counts. Read it
-before changing any report or money logic; update it (and `models/docs.md` +
-dbt tests) in the same PR when the owner agrees a rule change.
+The full rules document (`MONEY_RULES.md`) is private. Here the rules are in
+`dbt/budget_project/models/docs.md` and the dbt tests: read them before changing any
+report or money logic, and update them in the same PR when the owner agrees a rule change.
 
 ## Layout
 
@@ -45,7 +45,7 @@ dbt tests) in the same PR when the owner agrees a rule change.
   names), checked against printed totals; local AI only for unclear lines, offline.
 - `etl/` house Sheet sync. `tests/` pytest. `sql/queries/` saved read-only queries.
 - `.claude/`: `settings.json` (deny list + hooks), `hooks/` (guard_prod blocks prod/secrets,
-  ruff after edits), `skills/` (this app's: new-migration, pre-pr-check, money-rule-change; the feature
+  ruff after edits), `skills/` (this app's: new-migration, pre-pr-check; the feature
   workflow: project-plan, feature-plan, feature-build, feature-review), `agents/`.
 
 ## Conventions

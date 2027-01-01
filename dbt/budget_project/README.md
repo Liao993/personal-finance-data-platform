@@ -6,7 +6,7 @@ pages read only the marts, through `app/utils/marts.py` (Stage 5): Current
 Saving, Travel, Historical and Home. AI Chat reads
 only the semantic layer (below), and the Portfolio page's signals for stock questions.
 
-`MONEY_RULES.md` (repo root) is the business spec. `models/docs.md` quotes it,
+`MONEY_RULES.md`, a private document, is the business spec. `models/docs.md` quotes it,
 one `{% docs %}` block per term, and column descriptions reuse those blocks.
 
 ## Layers
@@ -68,8 +68,8 @@ needs to drop a dbt view by hand.
 ## The ledger: fct_money_movements
 
 One row per row of income, expense and transactions, amount always positive,
-plus a `movement_kind` (29 kinds, listed with their rule in MONEY_RULES.md s.2
-"Ledger kinds"). Count each event once: both rows of a fund transfer carry the
+plus a `movement_kind` (29 kinds, listed in
+`models/marts/core/schema.yml`). Count each event once: both rows of a fund transfer carry the
 same kind (take one `transfer_side`), and a ticked expense
 (`expense_paid_by_fund`) is counted on its linked withdrawal.
 
@@ -99,7 +99,7 @@ GROUP BY 1, 2 ORDER BY 1, 3 DESC;
   **warn** everywhere else (fix your data by hand; a deploy is never blocked).
 - `tests/test_dbt_project.py` (pytest) checks that dbt is pinned, every model
   is documented and every `doc()` block exists; `tests/test_money_rules_sync.py`
-  checks MONEY_RULES.md, the accepted_values list and the SQL name the same kinds.
+  checks that the accepted_values list, the SQL and the seed check name the same kinds.
 
 dbt is pinned in `requirements.txt` (`dbt-core`, `dbt-postgres`); upgrade both
 in their own PR.

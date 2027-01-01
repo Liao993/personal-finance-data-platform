@@ -6,7 +6,7 @@
 #   models/staging/      stg_*  one view per raw table: rename, cast, flags; no joins
 #   models/intermediate/ int_*  joins and pairing (reusable building blocks)
 #   models/marts/        dim_*, fct_*, mart_*  the only models the app reads
-# Money rules: MONEY_RULES.md (repo root) is the spec; models/docs.md quotes it.
+# Money rules: MONEY_RULES.md (private) is the spec; models/docs.md quotes it.
 name: "budget_project"
 version: "1.0.0"
 require-dbt-version: [">=1.10.0", "<2.0.0"]

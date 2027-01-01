@@ -177,7 +177,8 @@ setup_new_computer() {
     if [[ ! -f "$ENV_FILE" ]]; then
         cp "$SCRIPT_DIR/.env.example" "$ENV_FILE"
         chmod 600 "$ENV_FILE"
-        echo "Created .env.prod from .env.example. Open it and set at least:"
+        echo "Created .env.prod from .env.example. If you saved your old .env.prod, paste it"
+        echo "over this file. Otherwise open it and set at least:"
         echo "  POSTGRES_PASSWORD   a new strong password (from your password manager)"
         echo "  BACKUP_DIR          a folder OUTSIDE this project, e.g. ~/personal_finance_backups"
         echo "  PGADMIN_DEFAULT_PASSWORD, and BACKUP_COPY_DIR if you keep a second copy"
@@ -231,7 +232,8 @@ setup_new_computer() {
 
     echo ""
     echo "Setup complete. Open http://localhost:8501 (this computer only)."
-    echo "Next: ./prod.sh schedule daily   (automatic backups at 21:00)"
+    echo "Not in a backup, so still to do: the AI models, the Google Sheet key and the"
+    echo "automatic jobs. See \"Setting up on a new computer\" in RUNBOOK.md."
 }
 
 usage() {
@@ -282,6 +284,9 @@ main() {
     # Passwords and the Google key: only this Mac user may read them.
     chmod go-rwx "$ENV_FILE" 2>/dev/null || true
     chmod -R go-rwx "$SCRIPT_DIR/service" 2>/dev/null || true
+    # Fresh clone: dbt's connection file is git-ignored, so make it from the template.
+    [[ -e "$SCRIPT_DIR/dbt/profiles.yml" ]] \
+        || cp "$SCRIPT_DIR/dbt/profiles.yml.example" "$SCRIPT_DIR/dbt/profiles.yml"
     case "$CMD" in
         setup)
             setup_new_computer "${2:-}" ;;

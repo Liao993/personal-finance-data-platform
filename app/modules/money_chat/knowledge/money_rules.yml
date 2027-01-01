@@ -6,7 +6,7 @@
 #   title   shown above the answer
 #   ask     everyday ways to ask for it (what the search reads, with the title)
 #   answer  the text shown (Markdown)
-#   source  where it comes from; a "MONEY_RULES.md, <heading>" must exist
+#   source  where it comes from; "MONEY_RULES.md, <heading>" = the private rules document
 #   page    the page to open (optional)
 #   sum     a worked example with your own numbers for the year asked about:
 #           [sign, metric] lines, "=" checks the lines above it add up

@@ -1,0 +1,16 @@
+# How dbt connects to Postgres. dev.sh and prod.sh copy this file to
+# profiles.yml (git-ignored) when it is missing, so a fresh clone works.
+# No secrets here: every value comes from .env.dev / .env.prod.
+budget_project:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev: &postgres
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST') }}"
+      port: "{{ env_var('POSTGRES_PORT') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: "{{ env_var('POSTGRES_DB') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'dbt_budget') }}"
+      threads: 2
+    prod: *postgres

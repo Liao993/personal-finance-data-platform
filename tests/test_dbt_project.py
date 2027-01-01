@@ -100,3 +100,14 @@ def test_consistency_checks_are_dbt_tests():
     } <= names
     prod = (ROOT / "prod.sh").read_text()
     assert "dbt-test)" in prod and "dbt_test" in prod
+
+
+def test_a_fresh_clone_gets_its_dbt_connection_file():
+    text = (ROOT / "dbt" / "profiles.yml.example").read_text()
+    outputs = yaml.safe_load(text)["budget_project"]["outputs"]
+    assert set(outputs) == {"dev", "prod"}
+    for output in outputs.values():
+        for key in ("host", "user", "password", "dbname"):
+            assert "env_var(" in str(output[key]), f"{key} must come from the env file"
+    for script in ("dev.sh", "prod.sh"):
+        assert "profiles.yml.example" in (ROOT / script).read_text(), script

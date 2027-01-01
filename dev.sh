@@ -23,6 +23,10 @@ DC="docker compose \
     -f $SCRIPT_DIR/docker-compose.dev.yml \
     --env-file $SCRIPT_DIR/.env.dev"
 
+# Fresh clone: dbt's connection file is git-ignored, so make it from the template.
+[[ -e "$SCRIPT_DIR/dbt/profiles.yml" ]] \
+    || cp "$SCRIPT_DIR/dbt/profiles.yml.example" "$SCRIPT_DIR/dbt/profiles.yml"
+
 CMD="${1:-up}"
 
 wait_for_db() {

@@ -11,6 +11,9 @@
 *.env
 service/
 
+# --- Private money rules document ---
+MONEY_RULES.md
+
 # --- Real personal data (backups and exports) ---
 backups/
 # Exports and statements saved into the project folder by mistake

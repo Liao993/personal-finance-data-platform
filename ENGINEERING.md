@@ -1,14 +1,13 @@
 # Engineering details
 
 How the platform is built and why. The short version is in the
-[README](README.md), the money rules are in [MONEY_RULES.md](MONEY_RULES.md),
-and setup and operations are in [RUNBOOK.md](RUNBOOK.md).
+[README](README.md), and setup and operations are in [RUNBOOK.md](RUNBOOK.md).
 
 ## At a glance
 
 | | |
 |---|---|
-| **Sources** | Card statement PDFs (any layout: one rule-based reader, checked against printed totals), manual Streamlit forms, a Google Sheet (house costs), live market prices, the Bank of Canada's open API |
+| **Sources** | Card statement PDFs (any layout: one rule-based reader, checked against printed totals), web forms (Streamlit), a Google Sheet (house costs), live market prices, the Bank of Canada's open API |
 | **Storage** | PostgreSQL 14, 30+ tables, triggers for linked records, foreign keys on every pick-list name, `NUMERIC` money |
 | **Schema changes** | 50 versioned [dbmate](https://github.com/amacneil/dbmate) migrations, the only source of the schema |
 | **Transformation** | dbt (1.11, Postgres): 28 models in 4 layers, 1 SCD type 2 snapshot, docs blocks generated from the business rules |
@@ -30,8 +29,8 @@ a monthly reconciliation project:
 - What share of my earnings went to each goal, month by month?
 
 So the platform models money by **fund (purpose)**, not by bank account, and
-the money rules are written down first ([MONEY_RULES.md](MONEY_RULES.md)) and
-tested.
+the money rules are written down first and tested. The full rules document
+(`MONEY_RULES.md` in code comments) is private and not part of this repository.
 
 ## Architecture
 
@@ -39,7 +38,7 @@ tested.
 flowchart LR
     subgraph Sources
         PDF[Bank statement PDFs]
-        FORM[Streamlit input forms]
+        FORM[Web forms in Streamlit]
         SHEET[Google Sheet: house costs]
         PRICE[Market prices API]
         BOC[Bank of Canada open API]
@@ -104,11 +103,11 @@ Details: [dbt/budget_project/README.md](dbt/budget_project/README.md).
 
 Design choices worth calling out:
 
-- **Business rules as a spec, not tribal knowledge.** [MONEY_RULES.md](MONEY_RULES.md)
-  defines every money term (what counts as spending, saving, a fund-paid
+- **Business rules as a spec, not tribal knowledge.** A private
+  rules document defines every money term (what counts as spending, saving, a fund-paid
   expense, money that is not mine). `models/docs.md` quotes it, column
-  descriptions reuse those blocks, and a pytest check fails if the rules file,
-  the dbt `accepted_values` list and the SQL ever name different movement kinds.
+  descriptions reuse those blocks, and a pytest check fails if the
+  dbt `accepted_values` list and the SQL ever name different movement kinds.
 - **One labelled ledger, pages moving onto it.** `fct_money_movements` holds
   every money event once, and a test proves no row is lost. So far one
   Historical chart (spending by category) aggregates it; the other page marts

@@ -1,7 +1,7 @@
 # Runbook: running, deploying and backing up
 
 How the owner runs this app day to day. The project overview is in
-[README.md](README.md); money rules in [MONEY_RULES.md](MONEY_RULES.md); the
+[README.md](README.md); the
 dbt layer in [dbt/budget_project/README.md](dbt/budget_project/README.md);
 ad hoc SQL in [sql/README.md](sql/README.md).
 
@@ -280,7 +280,7 @@ right answers.
   names. Add a *different* wording to `test_questions.yml` and run `chat-score`.
 - **Wrong or missing explanation**: edit the card in
   `app/modules/money_chat/knowledge/*.yml` (its `answer`, or add your wording to `ask`), then
-  run `chat-score`. A rule that changes in `MONEY_RULES.md` changes on its card too.
+  run `chat-score`. A changed money rule changes its card too.
 - **Your own explanation or investment idea**: AI Chat, **Questions, notes, ratings**, **My notes**. No code,
   no restart. It stays in your database.
 - **What to improve first**: rate answers with the thumbs; **Questions, notes, ratings** > **Ratings** lists

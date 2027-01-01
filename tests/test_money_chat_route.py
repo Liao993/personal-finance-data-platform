@@ -71,16 +71,12 @@ def _yaml_metrics():
 
 def test_cards_are_complete_and_point_to_things_that_exist():
     cards, metrics = read_cards(), _yaml_metrics()
-    rules = (ROOT / "MONEY_RULES.md").read_text()
     assert len({c.id for c in cards}) == len(cards)
     for card in cards:
         assert card.ask and card.answer.strip() and card.source, card.id
         assert set(card.metrics) <= metrics, card.id
         assert not card.sum or card.sum[-1][0] == "=", card.id
         assert card.page is None or (ROOT / "app" / card.page).exists(), card.id
-        if card.source.startswith("MONEY_RULES.md, "):
-            heading = card.source.removeprefix("MONEY_RULES.md, ")
-            assert any(line.startswith("#") and heading in line for line in rules.splitlines()), card.id
 
 
 def test_exam_questions_name_real_cards_and_are_not_in_the_cards():

@@ -1,4 +1,4 @@
-{# One block per term of MONEY_RULES.md (repo root), quoted with its section.
+{# One block per term of MONEY_RULES.md (private), quoted with its section.
    Column descriptions reuse them with {{ doc('name') }}, so the dbt docs site
    shows the rule next to the column. A rule change: MONEY_RULES.md and this
    file change in the same PR (tests/test_dbt_project.py checks the list). #}
