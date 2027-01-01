@@ -1,12 +1,12 @@
 # Personal Finance Data Platform
 
-**Shows where the money goes, how much is saved, and what is set aside for each goal.**
+**Know where your money goes, what you save, and what you have for each goal.**
 
-Savings for retirement, a house and travel are often spread over several bank accounts, so no
-single statement can answer these questions. I designed and built a platform that brings
-everything together: the data pipeline, database, data models, dashboards and an AI chat.
-I use it every month to manage my own finances. To keep those private, all data shown here
-is invented.
+Upload a bank statement, see your finances in one clear dashboard, and ask questions in
+plain English. It runs privately on your own computer.
+
+This demo shows the full journey from raw data to answers, designed and built by me.
+All data shown is invented.
 
 [![Tests](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/ci.yml)
 [![Database and dbt](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml/badge.svg?branch=main)](https://github.com/Liao993/personal-finance-data-platform/actions/workflows/database.yml)
