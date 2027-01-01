@@ -1,12 +1,20 @@
 # Migrations (dbmate) and dbt models + tests, in a throwaway Postgres with the
 # fake dev seed. No secrets, no prod access.
 #
-# Runs only on pull requests that change the schema, the seed, dbt or this
-# check (saves GitHub Actions minutes); "Run workflow" button for manual runs.
+# Runs only when the schema, the seed, dbt or this check changes;
+# "Run workflow" button for manual runs.
 name: Database
 
 on:
   pull_request:
+    branches: [main]
+    paths:
+      - "db/**"
+      - "dbt/**"
+      - "scripts/ci/**"
+      - "docker-compose.yml"  # pins the dbmate image version
+      - ".github/workflows/database.yml"
+  push:
     branches: [main]
     paths:
       - "db/**"

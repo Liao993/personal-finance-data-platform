@@ -25,7 +25,7 @@ dbt tests) in the same PR when the owner agrees a rule change.
 
 ## Layout
 
-- Docs: `README.md` = public/portfolio overview (update its numbers and
+- Docs: `README.md` = short public overview, `ENGINEERING.md` = details (update their numbers and
   architecture when they change), `RUNBOOK.md` = owner's run/deploy/backup steps.
 - `app/`: `pages/` UI, `modules/` page parts (`modules/settings/` = Admin page lists), `backend/` DB access,
   `models/` Pydantic, `utils/` (`money_rules.py`, `funds.py`, `marts.py` reads the dbt marts).
@@ -57,9 +57,9 @@ dbt tests) in the same PR when the owner agrees a rule change.
   prod.sh do it, then rebuild). dbt pinned in requirements.txt.
 - Before a PR: `ruff check --select E9,F63,F7,F82 .`, `pytest`, and for db/dbt
   changes `dbt build` on the dev seed (`./dev.sh dbt-test`).
-- CI runs on PRs only and stays slim (free Actions minutes): `ci.yml` lint +
+- CI runs on PRs and pushes to `main` and stays slim: `ci.yml` lint +
   pytest + secret scan; `database.yml` only for `db/`, `dbt/`, `scripts/ci/`;
-  `docker.yml` only for Dockerfile / requirements. Out of minutes: run locally.
+  `docker.yml` only for Dockerfile / requirements.
 - One short-lived branch per change -> PR into `main` (no `development`
   branch). `main` is what `./prod.sh deploy` runs. PR descriptions end with
   "Your steps" for the owner.

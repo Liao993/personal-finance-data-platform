@@ -5,6 +5,19 @@ How the owner runs this app day to day. The project overview is in
 dbt layer in [dbt/budget_project/README.md](dbt/budget_project/README.md);
 ad hoc SQL in [sql/README.md](sql/README.md).
 
+## Try it locally with fake data
+
+Needs Docker and git.
+
+```bash
+cp .env.example .env.dev      # fill in local passwords
+./dev.sh up                   # Postgres on :5433, app on http://localhost:8502, fake seed
+./dev.sh dbt                  # build the dbt views
+./dev.sh dbt-test             # run every dbt test
+./dev.sh dbt-docs             # dbt docs and lineage graph on http://localhost:8081
+pytest -q                     # Python tests
+```
+
 ## Start and stop
 
 ```bash

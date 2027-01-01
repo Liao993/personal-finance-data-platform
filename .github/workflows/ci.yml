@@ -1,18 +1,15 @@
-# CI: lint, tests and secret scan on every pull request into main.
+# CI: lint, tests and secret scan on every pull request and every push to main.
 # Uses only fake data. No secrets, no prod access.
 #
-# Kept slim to save GitHub Actions minutes (private repo, free plan; every job
-# is billed rounded UP to a whole minute):
-# - runs on pull requests only, not again on the push to main after a merge
-#   (the PR already tested the same code); "Run workflow" button for manual runs
-# - one job instead of two (each job costs at least one billed minute)
-# - a newer push to the same PR cancels the older, still-running run
 # The slower checks live in their own workflows and run only when their files
 # change: database.yml (migrations + dbt) and docker.yml (app image).
+# A newer push cancels the older, still-running run.
 name: CI
 
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 

@@ -1,13 +1,20 @@
 # Builds the app image and checks its layout (no secrets inside).
 #
-# Runs only on pull requests that change what the image is built from: the
-# Dockerfile, .dockerignore or requirements*.txt (saves GitHub Actions minutes;
-# app code changes are already covered by the tests in ci.yml). Docker layers
+# Runs only when what the image is built from changes: the Dockerfile,
+# .dockerignore or requirements*.txt (app code is covered by ci.yml). Docker layers
 # are cached between runs. "Run workflow" button for manual runs.
 name: Docker
 
 on:
   pull_request:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "requirements.txt"
+      - "requirements-ai.txt"
+      - ".github/workflows/docker.yml"
+  push:
     branches: [main]
     paths:
       - "Dockerfile"

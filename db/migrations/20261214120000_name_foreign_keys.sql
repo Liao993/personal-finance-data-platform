@@ -1,6 +1,5 @@
 -- migrate:up
--- Real links between records and pick-lists, by name (2026-12-14, thread
--- "Clean up database before dbt stage 4").
+-- Real links between records and pick-lists, by name (2026-12-14).
 --
 -- Records keep storing the list item's NAME (expense.category = 'Groceries');
 -- the app and dbt read them the same way as before. New: a foreign key on
