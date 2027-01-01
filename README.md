@@ -83,6 +83,14 @@ flowchart LR
     D --> F[Metrics] --> G[AI chat<br/>offline]
 ```
 
+## How I work with AI agents
+
+I started this app in April 2025. Since December 2026 I extend it with AI agents:
+I set the rules and decide what gets built, the agent writes code and tests, and I
+check the result on my own data and release it. [Guardrails](.claude/hooks) keep
+agents away from my real data, and [my workflow](.claude/skills) is written down:
+plan, approve, build, review.
+
 ## Want more?
 
 - **[Watch the 73-second video](media/demo.mp4?raw=true)** (MP4 download)

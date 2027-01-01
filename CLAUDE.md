@@ -45,7 +45,8 @@ dbt tests) in the same PR when the owner agrees a rule change.
   names), checked against printed totals; local AI only for unclear lines, offline.
 - `etl/` house Sheet sync. `tests/` pytest. `sql/queries/` saved read-only queries.
 - `.claude/`: `settings.json` (deny list + hooks), `hooks/` (guard_prod blocks prod/secrets,
-  ruff after edits), `skills/` (new-migration, pre-pr-check, money-rule-change), `agents/`.
+  ruff after edits), `skills/` (this app's: new-migration, pre-pr-check, money-rule-change; the feature
+  workflow: project-plan, feature-plan, feature-build, feature-review), `agents/`.
 
 ## Conventions
 
